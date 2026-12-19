@@ -1,0 +1,24 @@
+# Local secrets / configuration
+.env
+.env.*
+!.env.example
+
+# Bot runtime state and logs
+state/
+*.lock
+*.corrupt-*
+*.tmp
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.venv/
+venv/
+
+# OS / editors
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/
