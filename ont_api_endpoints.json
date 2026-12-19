@@ -1,0 +1,4159 @@
+{
+  "generated": "2026-12-19",
+  "device": {
+    "model": "Huawei EG8141A5",
+    "app_version": "APPVersion 1.1.1.1",
+    "base_url": "http://192.168.100.1"
+  },
+  "scope": "Web UI endpoints discovered by static analysis of the complete authenticated menu/UI/JS tree, plus safe read-only HTTP verification. State-changing endpoints were not invoked.",
+  "counts": {
+    "cgi_endpoints": 162,
+    "read_only_asp_data_endpoints": 62,
+    "ui_pages_observed_200": 105,
+    "menu_entries": 80,
+    "menu_unique_pages": 69,
+    "unavailable_404": 17
+  },
+  "authentication": {
+    "boot": "GET / or /login.asp. Extract login token via JavaScript GetRandCnt().",
+    "login": "POST /login.cgi with UserName, PassWord (base64 of password), x.X_HW_Token=<login token>, and header Cookie: Cookie=body:Language:english:id=-1.",
+    "session_cookie": "Response Set-Cookie: Cookie=sid=<64 hex chars>:Language:english:id=1. Send this Cookie header on subsequent requests.",
+    "csrf_token": "Authenticated pages embed <input type=\"hidden\" name=\"onttoken\" id=\"hwonttoken\" value=\"<32 hex chars>\"> (and MainPageToken on the main page). Supply it as x.X_HW_Token in POST bodies for mutating CGIs and getajax.cgi.",
+    "logout": "POST /logout.cgi?RequestFile=html/logout.html (not invoked during analysis).",
+    "session_check": "GET/POST /html/ssmp/common/refreshTime.asp returns 1 when the session is valid."
+  },
+  "conventions": {
+    "transport": "State-changing CGI endpoints use POST (application/x-www-form-urlencoded, or multipart/form-data for firmware/config upload). Responses are HTML pages or JSON-like strings.",
+    "object_path_aliases": "Query aliases x, y, z, w, o (and m/n/j/k/r or GROUP_a_x/GROUP_a_y for grouped WAN adds) name TR-069/InternetGatewayDevice object paths; posted field names are prefixed with the matching alias, e.g. x.Enable=1 corresponds to query x=<object path>.",
+    "RequestFile": "RequestFile=<relative page path> tells the CGI which page to redirect/refresh after the operation, or (for /getajax.cgi) selects the template/context for the response. For downloads it often names the calling page.",
+    "FileType": "FileType selects download/upload payload: flowlog, wifilog, log, debuglog, fault, config, image.",
+    "RUNSTATE_FLAG": "Diagnostic run-state selector for maintenance complex/complexajax endpoints.",
+    "response_markers": "Mutating AJAX actions commonly return {\"result\": 0} on success; getajax.cgi returns hex-escaped JSON text (e.g. \\x7b...\\x7d) containing requested leaf names plus result.",
+    "getajax_verified_example": "POST /getajax.cgi?x=InternetGatewayDevice.X_HW_DEBUG.AMP.WifiGlobleParam&RequestFile=html/amp/wlaninfo/wlaninfo.asp with body MACCheck2G&MACCheck5G&x.X_HW_Token=<onttoken> returned { \"MACCheck2G\": \"0\", \"MACCheck5G\": \"0\", \"result\": 0 } (hex-escaped). Omitting RequestFile returned { \"result\": 1 }; a bad token returned the login/waiting HTML page."
+  },
+  "endpoints": {
+    "cgi": [
+      {
+        "path": "/html/bbsp/alg/set.cgi",
+        "category": "Forwarding / NAT / Application Services",
+        "purpose": "Configure ALG (Application Layer Gateway) settings.",
+        "method": "POST",
+        "auth": "session cookie; x.X_HW_Token required for state-changing actions",
+        "observed_queries": [
+          "x=InternetGatewayDevice.X_HW_ALG"
+        ],
+        "sources": [
+          "/html/bbsp/alg/alg.asp"
+        ],
+        "params_notes": "`x=InternetGatewayDevice.X_HW_ALG`"
+      },
+      {
+        "path": "/html/bbsp/ddns/add.cgi",
+        "category": "Forwarding / NAT / Application Services",
+        "purpose": "Add a DDNS profile.",
+        "method": "POST",
+        "auth": "session cookie; x.X_HW_Token required for state-changing actions",
+        "observed_queries": [],
+        "sources": [
+          "/html/bbsp/ddns/ddns.asp"
+        ],
+        "params_notes": "`x=<DDNS object path>`"
+      },
+      {
+        "path": "/html/bbsp/ddns/del.cgi",
+        "category": "Forwarding / NAT / Application Services",
+        "purpose": "Delete a DDNS profile.",
+        "method": "POST",
+        "auth": "session cookie; x.X_HW_Token required for state-changing actions",
+        "observed_queries": [
+          "RequestFile=html/bbsp/ddns/ddns.asp"
+        ],
+        "sources": [
+          "/html/bbsp/ddns/ddns.asp"
+        ],
+        "params_notes": "`RequestFile=html/bbsp/ddns/ddns.asp`"
+      },
+      {
+        "path": "/html/bbsp/ddns/set.cgi",
+        "category": "Forwarding / NAT / Application Services",
+        "purpose": "Modify DDNS configuration/profile.",
+        "method": "POST",
+        "auth": "session cookie; x.X_HW_Token required for state-changing actions",
+        "observed_queries": [],
+        "sources": [
+          "/html/bbsp/ddns/ddns.asp"
+        ],
+        "params_notes": "`x=<DDNS object path>`"
+      },
+      {
+        "path": "/html/bbsp/dmz/add.cgi",
+        "category": "Forwarding / NAT / Application Services",
+        "purpose": "Add a DMZ host entry.",
+        "method": "POST",
+        "auth": "session cookie; x.X_HW_Token required for state-changing actions",
+        "observed_queries": [],
+        "sources": [
+          "/html/bbsp/dmz/dmz.asp"
+        ],
+        "params_notes": "`x=<WAN domain>.X_HW_DMZ&RequestFile=html/bbsp/dmz/dmz.asp`"
+      },
+      {
+        "path": "/html/bbsp/dmz/del.cgi",
+        "category": "Forwarding / NAT / Application Services",
+        "purpose": "Delete a DMZ host entry.",
+        "method": "POST",
+        "auth": "session cookie; x.X_HW_Token required for state-changing actions",
+        "observed_queries": [],
+        "sources": [
+          "/html/bbsp/dmz/dmz.asp"
+        ],
+        "params_notes": "`RequestFile`; instance path in body"
+      },
+      {
+        "path": "/html/bbsp/dmz/set.cgi",
+        "category": "Forwarding / NAT / Application Services",
+        "purpose": "Modify a DMZ host entry.",
+        "method": "POST",
+        "auth": "session cookie; x.X_HW_Token required for state-changing actions",
+        "observed_queries": [],
+        "sources": [
+          "/html/bbsp/dmz/dmz.asp"
+        ],
+        "params_notes": "`x=<WAN domain>.X_HW_DMZ&RequestFile=html/bbsp/dmz/dmz.asp`"
+      },
+      {
+        "path": "/html/bbsp/igmp/set.cgi",
+        "category": "Forwarding / NAT / Application Services",
+        "purpose": "Configure IGMP / IPTV multicast settings.",
+        "method": "POST",
+        "auth": "session cookie; x.X_HW_Token required for state-changing actions",
+        "observed_queries": [
+          "x=InternetGatewayDevice.Services.X_HW_IPTV"
+        ],
+        "sources": [
+          "/html/bbsp/igmp/igmp.asp"
+        ],
+        "params_notes": "`x=InternetGatewayDevice.Services.X_HW_IPTV`"
+      },
+      {
+        "path": "/html/bbsp/portmapping/add.cgi",
+        "category": "Forwarding / NAT / Application Services",
+        "purpose": "Add a port-mapping rule (legacy port-mapping page / older WAN object model).",
+        "method": "POST",
+        "auth": "session cookie; x.X_HW_Token required for state-changing actions",
+        "observed_queries": [],
+        "sources": [
+          "/html/bbsp/portmapping/portmappingold.asp"
+        ],
+        "params_notes": "`x=<Interface>.PortMapping&RequestFile=html/bbsp/portmapping/portmappingold.asp`"
+      },
+      {
+        "path": "/html/bbsp/portmapping/addcfgajax.cgi",
+        "category": "Forwarding / NAT / Application Services",
+        "purpose": "AJAX add of a port-mapping rule with grouped external/internal port lists (new port-mapping page).",
+        "method": "POST",
+        "auth": "session cookie; x.X_HW_Token required for state-changing actions",
+        "observed_queries": [],
+        "sources": [
+          "/html/bbsp/portmapping/portmappingnew.asp"
+        ],
+        "params_notes": "`<prefix>=<Interface>.PortMapping` + port-list sub-objects; `RequestFile=html/bbsp/portmapping/portmappingnew.asp` or `portmapping.asp`"
+      },
+      {
+        "path": "/html/bbsp/portmapping/complexajax.cgi",
+        "category": "Forwarding / NAT / Application Services",
+        "purpose": "AJAX modify of a complex port-mapping rule including its port lists.",
+        "method": "POST",
+        "auth": "session cookie; x.X_HW_Token required for state-changing actions",
+        "observed_queries": [],
+        "sources": [
+          "/html/bbsp/portmapping/portmappingnew.asp"
+        ],
+        "params_notes": "`<prefix>=<existing PortMapping domain>` + port-list sub-objects; `RequestFile=.../portmappingnew.asp` or `portmapping.asp`"
+      },
+      {
+        "path": "/html/bbsp/portmapping/del.cgi",
+        "category": "Forwarding / NAT / Application Services",
+        "purpose": "Delete a port-mapping rule.",
+        "method": "POST",
+        "auth": "session cookie; x.X_HW_Token required for state-changing actions",
+        "observed_queries": [],
+        "sources": [
+          "/html/bbsp/portmapping/portmappingnew.asp"
+        ],
+        "params_notes": "`RequestFile`; instance path in body"
+      },
+      {
+        "path": "/html/bbsp/portmapping/set.cgi",
+        "category": "Forwarding / NAT / Application Services",
+        "purpose": "Modify a port-mapping rule (legacy port-mapping page).",
+        "method": "POST",
+        "auth": "session cookie; x.X_HW_Token required for state-changing actions",
+        "observed_queries": [],
+        "sources": [
+          "/html/bbsp/portmapping/portmappingold.asp"
+        ],
+        "params_notes": "`x=<PortMapping domain>&RequestFile=html/bbsp/portmapping/portmappingold.asp`"
+      },
+      {
+        "path": "/html/bbsp/porttrigger/addajax.cgi",
+        "category": "Forwarding / NAT / Application Services",
+        "purpose": "AJAX add of a port-trigger rule.",
+        "method": "POST",
+        "auth": "session cookie; x.X_HW_Token required for state-changing actions",
+        "observed_queries": [],
+        "sources": [
+          "/html/bbsp/porttrigger/porttrigger.asp"
+        ],
+        "params_notes": "`x=<port-trigger object path>`"
+      },
+      {
+        "path": "/html/bbsp/porttrigger/del.cgi",
+        "category": "Forwarding / NAT / Application Services",
+        "purpose": "Delete a port-trigger rule.",
+        "method": "POST",
+        "auth": "session cookie; x.X_HW_Token required for state-changing actions",
+        "observed_queries": [
+          "RequestFile=html/bbsp/porttrigger/porttrigger.asp"
+        ],
+        "sources": [
+          "/html/bbsp/porttrigger/porttrigger.asp"
+        ],
+        "params_notes": "`RequestFile=html/bbsp/porttrigger/porttrigger.asp`"
+      },
+      {
+        "path": "/html/bbsp/porttrigger/setajax.cgi",
+        "category": "Forwarding / NAT / Application Services",
+        "purpose": "AJAX modify of a port-trigger rule / configuration.",
+        "method": "POST",
+        "auth": "session cookie; x.X_HW_Token required for state-changing actions",
+        "observed_queries": [],
+        "sources": [
+          "/html/bbsp/porttrigger/porttrigger.asp"
+        ],
+        "params_notes": "`x=<port-trigger object path>`"
+      },
+      {
+        "path": "/html/bbsp/upnp/add.cgi",
+        "category": "Forwarding / NAT / Application Services",
+        "purpose": "Add an UPnP port-mapping entry.",
+        "method": "POST",
+        "auth": "session cookie; x.X_HW_Token required for state-changing actions",
+        "observed_queries": [],
+        "sources": [
+          "/html/bbsp/upnp/upnp.asp"
+        ]
+      },
+      {
+        "path": "/html/bbsp/upnp/del.cgi",
+        "category": "Forwarding / NAT / Application Services",
+        "purpose": "Delete an UPnP port-mapping entry.",
+        "method": "POST",
+        "auth": "session cookie; x.X_HW_Token required for state-changing actions",
+        "observed_queries": [],
+        "sources": [
+          "/html/bbsp/upnp/upnp.asp"
+        ]
+      },
+      {
+        "path": "/html/bbsp/upnp/set.cgi",
+        "category": "Forwarding / NAT / Application Services",
+        "purpose": "Configure the UPnP function.",
+        "method": "POST",
+        "auth": "session cookie; x.X_HW_Token required for state-changing actions",
+        "observed_queries": [
+          "x=InternetGatewayDevice.X_HW_MainUPnP"
+        ],
+        "sources": [
+          "/html/bbsp/upnp/upnp.asp"
+        ],
+        "params_notes": "`x=InternetGatewayDevice.X_HW_MainUPnP`"
+      },
+      {
+        "path": "/html/bbsp/application/set.cgi",
+        "category": "QoS",
+        "purpose": "Configure application definitions/mappings used by QoS classification.",
+        "method": "POST",
+        "auth": "session cookie; x.X_HW_Token required for state-changing actions",
+        "observed_queries": [],
+        "sources": [
+          "/html/bbsp/qos/qosadvanced.asp",
+          "/html/bbsp/qos/qosbasic.asp"
+        ]
+      },
+      {
+        "path": "/html/bbsp/dscptopbit/addajax.cgi",
+        "category": "QoS",
+        "purpose": "AJAX add of a DSCP-to-Pbit mapping entry.",
+        "method": "POST",
+        "auth": "session cookie; x.X_HW_Token required for state-changing actions",
+        "observed_queries": [
+          "x=InternetGatewayDevice.QueueManagement.X_HW_DscpToPbitMappingTable&RequestFile=html/bbsp/dscptopbit/dscptopbit.asp"
+        ],
+        "sources": [
+          "/html/bbsp/dscptopbit/dscptopbit.asp"
+        ],
+        "params_notes": "`x=InternetGatewayDevice.QueueManagement.X_HW_DscpToPbitMappingTable&RequestFile=html/bbsp/dscptopbit/dscptopbit.asp`"
+      },
+      {
+        "path": "/html/bbsp/dscptopbit/setajax.cgi",
+        "category": "QoS",
+        "purpose": "AJAX modify of DSCP-to-Pbit mapping configuration.",
+        "method": "POST",
+        "auth": "session cookie; x.X_HW_Token required for state-changing actions",
+        "observed_queries": [],
+        "sources": [
+          "/html/bbsp/dscptopbit/dscptopbit.asp"
+        ]
+      },
+      {
+        "path": "/html/bbsp/qos/add.cgi",
+        "category": "QoS",
+        "purpose": "Add a QoS rule (application/classification/priority-queue mapping).",
+        "method": "POST",
+        "auth": "session cookie; x.X_HW_Token required for state-changing actions",
+        "observed_queries": [
+          "o=InternetGatewayDevice.X_HW_UplinkQos.PriorityQueue",
+          "x=InternetGatewayDevice.X_HW_UplinkQos.App",
+          "x=InternetGatewayDevice.X_HW_UplinkQos.Classification"
+        ],
+        "sources": [
+          "/html/bbsp/qos/qosadvanced.asp"
+        ],
+        "params_notes": "`x=InternetGatewayDevice.X_HW_UplinkQos.App`, `x=...Classification`, `o=...PriorityQueue`"
+      },
+      {
+        "path": "/html/bbsp/qos/addcfg.cgi",
+        "category": "QoS",
+        "purpose": "Add a QoS configuration using grouped/batch parameters.",
+        "method": "POST",
+        "auth": "session cookie; x.X_HW_Token required for state-changing actions",
+        "observed_queries": [],
+        "sources": [
+          "/html/bbsp/qos/qosadvanced.asp"
+        ]
+      },
+      {
+        "path": "/html/bbsp/qos/complex.cgi",
+        "category": "QoS",
+        "purpose": "Complex QoS operation spanning classification, queue and related objects.",
+        "method": "POST",
+        "auth": "session cookie; x.X_HW_Token required for state-changing actions",
+        "observed_queries": [],
+        "sources": [
+          "/html/bbsp/qos/qosadvanced.asp"
+        ]
+      },
+      {
+        "path": "/html/bbsp/qos/del.cgi",
+        "category": "QoS",
+        "purpose": "Delete a QoS rule/classification/queue.",
+        "method": "POST",
+        "auth": "session cookie; x.X_HW_Token required for state-changing actions",
+        "observed_queries": [
+          "RequestFile=html/bbsp/qos/qosadvanced.asp"
+        ],
+        "sources": [
+          "/html/bbsp/qos/muljsdiff.js",
+          "/html/bbsp/qos/qosadvanced.asp"
+        ],
+        "params_notes": "`RequestFile=html/bbsp/qos/qosadvanced.asp`"
+      },
+      {
+        "path": "/html/bbsp/qos/set.cgi",
+        "category": "QoS",
+        "purpose": "Modify QoS basic or advanced settings.",
+        "method": "POST",
+        "auth": "session cookie; x.X_HW_Token required for state-changing actions",
+        "observed_queries": [],
+        "sources": [
+          "/html/bbsp/qos/qosadvanced.asp",
+          "/html/bbsp/qos/qosbasic.asp"
+        ]
+      },
+      {
+        "path": "/html/bbsp/qossmart/add.cgi",
+        "category": "QoS",
+        "purpose": "Add an intelligent-channel (smart QoS) rule.",
+        "method": "POST",
+        "auth": "session cookie; x.X_HW_Token required for state-changing actions",
+        "observed_queries": [],
+        "sources": [
+          "/html/bbsp/qossmart/qossmart.asp"
+        ]
+      },
+      {
+        "path": "/html/bbsp/qossmart/del.cgi",
+        "category": "QoS",
+        "purpose": "Delete an intelligent-channel rule.",
+        "method": "POST",
+        "auth": "session cookie; x.X_HW_Token required for state-changing actions",
+        "observed_queries": [],
+        "sources": [
+          "/html/bbsp/qossmart/qossmart.asp"
+        ]
+      },
+      {
+        "path": "/html/bbsp/qossmart/set.cgi",
+        "category": "QoS",
+        "purpose": "Configure QueueManagement / intelligent-channel settings.",
+        "method": "POST",
+        "auth": "session cookie; x.X_HW_Token required for state-changing actions",
+        "observed_queries": [
+          "x=InternetGatewayDevice.QueueManagement"
+        ],
+        "sources": [
+          "/html/bbsp/qossmart/qossmart.asp"
+        ],
+        "params_notes": "`x=InternetGatewayDevice.QueueManagement`"
+      },
+      {
+        "path": "/html/bbsp/qossmartstatistics/set.cgi",
+        "category": "QoS",
+        "purpose": "Configure/reset intelligent-channel statistics settings.",
+        "method": "POST",
+        "auth": "session cookie; x.X_HW_Token required for state-changing actions",
+        "observed_queries": [],
+        "sources": [
+          "/html/bbsp/qossmartstatistics/qossmartstatistics.asp"
+        ]
+      },
+      {
+        "path": "/html/bbsp/Dos/set.cgi",
+        "category": "Security / Firewall / Parental Control",
+        "purpose": "Configure DoS protection filter settings.",
+        "method": "POST",
+        "auth": "session cookie; x.X_HW_Token required for state-changing actions",
+        "observed_queries": [
+          "x=InternetGatewayDevice.X_HW_Security.Dosfilter"
+        ],
+        "sources": [
+          "/html/bbsp/Dos/Dos.asp"
+        ],
+        "params_notes": "`x=InternetGatewayDevice.X_HW_Security.Dosfilter`"
+      },
+      {
+        "path": "/html/bbsp/acl/set.cgi",
+        "category": "Security / Firewall / Parental Control",
+        "purpose": "Configure device access control (ACL) services and rules.",
+        "method": "POST",
+        "auth": "session cookie; x.X_HW_Token required for state-changing actions",
+        "observed_queries": [
+          "x=InternetGatewayDevice.X_HW_Security.AclServices&RequestFile=html/bbsp/acl/aclsmart.asp"
+        ],
+        "sources": [
+          "/html/bbsp/acl/aclsmart.asp"
+        ],
+        "params_notes": "`x=InternetGatewayDevice.X_HW_Security.AclServices&RequestFile=html/bbsp/acl/aclsmart.asp`"
+      },
+      {
+        "path": "/html/bbsp/firewalllevel/set.cgi",
+        "category": "Security / Firewall / Parental Control",
+        "purpose": "Set IPv4 firewall security level.",
+        "method": "POST",
+        "auth": "session cookie; x.X_HW_Token required for state-changing actions",
+        "observed_queries": [
+          "x=InternetGatewayDevice.X_HW_Security"
+        ],
+        "sources": [
+          "/html/bbsp/firewalllevel/firewalllevel.asp"
+        ],
+        "params_notes": "`x=InternetGatewayDevice.X_HW_Security`; body `x.X_HW_FirewallLevel=<level>`"
+      },
+      {
+        "path": "/html/bbsp/firewalllog/add.cgi",
+        "category": "Security / Firewall / Parental Control",
+        "purpose": "Add a firewall log rule.",
+        "method": "POST",
+        "auth": "session cookie; x.X_HW_Token required for state-changing actions",
+        "observed_queries": [
+          "x=InternetGatewayDevice.X_HW_Security.FirewallLog.Rules"
+        ],
+        "sources": [
+          "/html/bbsp/firewalllog/firewalllogview.asp"
+        ],
+        "params_notes": "`x=InternetGatewayDevice.X_HW_Security.FirewallLog.Rules`"
+      },
+      {
+        "path": "/html/bbsp/firewalllog/del.cgi",
+        "category": "Security / Firewall / Parental Control",
+        "purpose": "Delete a firewall log rule / clear firewall log entries.",
+        "method": "POST",
+        "auth": "session cookie; x.X_HW_Token required for state-changing actions",
+        "observed_queries": [
+          "RequestFile=html/bbsp/firewalllog/firewalllogview.asp"
+        ],
+        "sources": [
+          "/html/bbsp/firewalllog/firewalllogview.asp"
+        ],
+        "params_notes": "`RequestFile=html/bbsp/firewalllog/firewalllogview.asp`"
+      },
+      {
+        "path": "/html/bbsp/firewalllog/downloadfile.cgi",
+        "category": "Security / Firewall / Parental Control",
+        "purpose": "Export/download the firewall flow log file.",
+        "method": "POST",
+        "auth": "session cookie; x.X_HW_Token required for state-changing actions",
+        "observed_queries": [
+          "FileType=flowlog&RequestFile=html/bbsp/firewalllog/firewalllogview.asp"
+        ],
+        "sources": [
+          "/html/bbsp/firewalllog/firewalllogview.asp"
+        ],
+        "params_notes": "`FileType=flowlog&RequestFile=html/bbsp/firewalllog/firewalllogview.asp`; body `logtype=opt`, `x.X_HW_Token`"
+      },
+      {
+        "path": "/html/bbsp/firewalllog/set.cgi",
+        "category": "Security / Firewall / Parental Control",
+        "purpose": "Configure firewall logging settings.",
+        "method": "POST",
+        "auth": "session cookie; x.X_HW_Token required for state-changing actions",
+        "observed_queries": [
+          "x=InternetGatewayDevice.X_HW_Security.FirewallLog"
+        ],
+        "sources": [
+          "/html/bbsp/firewalllog/firewalllogview.asp"
+        ],
+        "params_notes": "`x=InternetGatewayDevice.X_HW_Security.FirewallLog`"
+      },
+      {
+        "path": "/html/bbsp/ipincoming/add.cgi",
+        "category": "Security / Firewall / Parental Control",
+        "purpose": "Add an IPv4 incoming address filter rule.",
+        "method": "POST",
+        "auth": "session cookie; x.X_HW_Token required for state-changing actions",
+        "observed_queries": [
+          "x=InternetGatewayDevice.X_HW_Security.IpFilterIn"
+        ],
+        "sources": [
+          "/html/bbsp/ipincoming/ipincoming.asp"
+        ],
+        "params_notes": "`x=InternetGatewayDevice.X_HW_Security.IpFilterIn`"
+      },
+      {
+        "path": "/html/bbsp/ipincoming/set.cgi",
+        "category": "Security / Firewall / Parental Control",
+        "purpose": "Modify IPv4 address filtering configuration.",
+        "method": "POST",
+        "auth": "session cookie; x.X_HW_Token required for state-changing actions",
+        "observed_queries": [
+          "x=InternetGatewayDevice.X_HW_Security"
+        ],
+        "sources": [
+          "/html/bbsp/ipincoming/ipincoming.asp"
+        ],
+        "params_notes": "`x=InternetGatewayDevice.X_HW_Security` / `...IpFilterIn`"
+      },
+      {
+        "path": "/html/bbsp/macfilter/add.cgi",
+        "category": "Security / Firewall / Parental Control",
+        "purpose": "Add a MAC address filter rule.",
+        "method": "POST",
+        "auth": "session cookie; x.X_HW_Token required for state-changing actions",
+        "observed_queries": [
+          "x=InternetGatewayDevice.X_HW_Security.MacFilter"
+        ],
+        "sources": [
+          "/html/bbsp/macfilter/macfilter.asp"
+        ],
+        "params_notes": "`x=InternetGatewayDevice.X_HW_Security.MacFilter`"
+      },
+      {
+        "path": "/html/bbsp/macfilter/del.cgi",
+        "category": "Security / Firewall / Parental Control",
+        "purpose": "Delete a MAC address filter rule.",
+        "method": "POST",
+        "auth": "session cookie; x.X_HW_Token required for state-changing actions",
+        "observed_queries": [
+          "RequestFile=html/bbsp/macfilter/macfilter.asp"
+        ],
+        "sources": [
+          "/html/bbsp/macfilter/macfilter.asp"
+        ],
+        "params_notes": "`RequestFile=html/bbsp/macfilter/macfilter.asp`"
+      },
+      {
+        "path": "/html/bbsp/macfilter/set.cgi",
+        "category": "Security / Firewall / Parental Control",
+        "purpose": "Modify MAC filter / security settings.",
+        "method": "POST",
+        "auth": "session cookie; x.X_HW_Token required for state-changing actions",
+        "observed_queries": [
+          "x=InternetGatewayDevice.X_HW_Security"
+        ],
+        "sources": [
+          "/html/bbsp/macfilter/macfilter.asp"
+        ],
+        "params_notes": "`x=InternetGatewayDevice.X_HW_Security` / `...MacFilter`"
+      },
+      {
+        "path": "/html/bbsp/parentalctrl/add.cgi",
+        "category": "Security / Firewall / Parental Control",
+        "purpose": "Add a parental control template/rule (URL, time, name, MAC binding).",
+        "method": "POST",
+        "auth": "session cookie; x.X_HW_Token required for state-changing actions",
+        "observed_queries": [
+          "x=InternetGatewayDevice.X_HW_Security.ParentalCtrl.Templates."
+        ],
+        "sources": [
+          "/html/bbsp/parentalctrl/parentalctrlmac.asp",
+          "/html/bbsp/parentalctrl/parentalctrltemplate.asp",
+          "/html/bbsp/parentalctrl/parentalctrltime.asp",
+          "/html/bbsp/parentalctrl/parentalctrlurl.asp"
+        ],
+        "params_notes": "`x=InternetGatewayDevice.X_HW_Security.ParentalCtrl.Templates.<n>`"
+      },
+      {
+        "path": "/html/bbsp/parentalctrl/complex.cgi",
+        "category": "Security / Firewall / Parental Control",
+        "purpose": "Complex parental control operation (multi-object template/URL/time/MAC update).",
+        "method": "POST",
+        "auth": "session cookie; x.X_HW_Token required for state-changing actions",
+        "observed_queries": [],
+        "sources": [
+          "/html/bbsp/parentalctrl/parentalctrlmac.asp"
+        ]
+      },
+      {
+        "path": "/html/bbsp/parentalctrl/del.cgi",
+        "category": "Security / Firewall / Parental Control",
+        "purpose": "Delete a parental control template/rule/MAC binding.",
+        "method": "POST",
+        "auth": "session cookie; x.X_HW_Token required for state-changing actions",
+        "observed_queries": [
+          "RequestFile=html/bbsp/parentalctrl/parentalctrlmac.asp"
+        ],
+        "sources": [
+          "/html/bbsp/parentalctrl/parentalctrlmac.asp",
+          "/html/bbsp/parentalctrl/parentalctrltemplate.asp",
+          "/html/bbsp/parentalctrl/parentalctrltime.asp",
+          "/html/bbsp/parentalctrl/parentalctrlurl.asp"
+        ],
+        "params_notes": "`RequestFile=html/bbsp/parentalctrl/parentalctrlmac.asp` (and related pages)"
+      },
+      {
+        "path": "/html/bbsp/parentalctrl/set.cgi",
+        "category": "Security / Firewall / Parental Control",
+        "purpose": "Modify parental control settings/template/status.",
+        "method": "POST",
+        "auth": "session cookie; x.X_HW_Token required for state-changing actions",
+        "observed_queries": [
+          "x=InternetGatewayDevice.X_HW_Security",
+          "x=InternetGatewayDevice.X_HW_Security.ParentalCtrl.Templates."
+        ],
+        "sources": [
+          "/html/bbsp/parentalctrl/parentalctrlStat.asp",
+          "/html/bbsp/parentalctrl/parentalctrlmac.asp",
+          "/html/bbsp/parentalctrl/parentalctrltemplate.asp",
+          "/html/bbsp/parentalctrl/parentalctrltemplatename.asp",
+          "/html/bbsp/parentalctrl/parentalctrltime.asp",
+          "/html/bbsp/parentalctrl/parentalctrlurl.asp"
+        ],
+        "params_notes": "`x=InternetGatewayDevice.X_HW_Security`, `x=...ParentalCtrl.Templates.<n>`"
+      },
+      {
+        "path": "/html/bbsp/userdevinfo/addajax.cgi",
+        "category": "Security / Firewall / Parental Control",
+        "purpose": "AJAX add of MAC/WLAN MAC filter rule from the connected-device page.",
+        "method": "POST",
+        "auth": "session cookie; x.X_HW_Token required for state-changing actions",
+        "observed_queries": [
+          "x=InternetGatewayDevice.X_HW_Security.MacFilter&RequestFile=/html/bbsp/userdevinfo/userdevinfosmart.asp",
+          "x=InternetGatewayDevice.X_HW_Security.WLANMacFilter&RequestFile=/html/bbsp/userdevinfo/userdevinfosmart.asp"
+        ],
+        "sources": [
+          "/html/bbsp/userdevinfo/userdevinfosmart.asp"
+        ],
+        "params_notes": "`x=InternetGatewayDevice.X_HW_Security.MacFilter` or `...WLANMacFilter`; `RequestFile=/html/bbsp/userdevinfo/userdevinfosmart.asp`"
+      },
+      {
+        "path": "/html/bbsp/userdevinfo/delajax.cgi",
+        "category": "Security / Firewall / Parental Control",
+        "purpose": "AJAX delete of MAC/WLAN MAC filter rule from the connected-device page.",
+        "method": "POST",
+        "auth": "session cookie; x.X_HW_Token required for state-changing actions",
+        "observed_queries": [
+          "x=InternetGatewayDevice.X_HW_Security.MacFilter&RequestFile=/html/bbsp/userdevinfo/userdevinfosmart.asp",
+          "x=InternetGatewayDevice.X_HW_Security.WLANMacFilter&RequestFile=/html/bbsp/userdevinfo/userdevinfosmart.asp"
+        ],
+        "sources": [
+          "/html/bbsp/userdevinfo/userdevinfosmart.asp"
+        ],
+        "params_notes": "`x=InternetGatewayDevice.X_HW_Security.MacFilter` or `...WLANMacFilter`; `RequestFile=/html/bbsp/userdevinfo/userdevinfosmart.asp`"
+      },
+      {
+        "path": "/html/bbsp/userdevinfo/setajax.cgi",
+        "category": "Security / Firewall / Parental Control",
+        "purpose": "AJAX update of security/filter settings from the connected-device page.",
+        "method": "POST",
+        "auth": "session cookie; x.X_HW_Token required for state-changing actions",
+        "observed_queries": [
+          "x=InternetGatewayDevice.X_HW_Security"
+        ],
+        "sources": [
+          "/html/bbsp/userdevinfo/userdevinfosmart.asp"
+        ],
+        "params_notes": "`x=InternetGatewayDevice.X_HW_Security` / dynamic child path"
+      },
+      {
+        "path": "/html/bbsp/wlanmacfilter/add.cgi",
+        "category": "Security / Firewall / Parental Control",
+        "purpose": "Add a Wi-Fi (WLAN) MAC filter rule.",
+        "method": "POST",
+        "auth": "session cookie; x.X_HW_Token required for state-changing actions",
+        "observed_queries": [
+          "x=InternetGatewayDevice.X_HW_Security.WLANMacFilter"
+        ],
+        "sources": [
+          "/html/bbsp/wlanmacfilter/wlanmacfilter.asp"
+        ],
+        "params_notes": "`x=InternetGatewayDevice.X_HW_Security.WLANMacFilter`"
+      },
+      {
+        "path": "/html/bbsp/wlanmacfilter/del.cgi",
+        "category": "Security / Firewall / Parental Control",
+        "purpose": "Delete a Wi-Fi MAC filter rule.",
+        "method": "POST",
+        "auth": "session cookie; x.X_HW_Token required for state-changing actions",
+        "observed_queries": [
+          "RequestFile=html/bbsp/wlanmacfilter/wlanmacfilter.asp"
+        ],
+        "sources": [
+          "/html/bbsp/wlanmacfilter/wlanmacfilter.asp"
+        ],
+        "params_notes": "`RequestFile=html/bbsp/wlanmacfilter/wlanmacfilter.asp`"
+      },
+      {
+        "path": "/html/bbsp/wlanmacfilter/set.cgi",
+        "category": "Security / Firewall / Parental Control",
+        "purpose": "Modify Wi-Fi MAC filter / security settings.",
+        "method": "POST",
+        "auth": "session cookie; x.X_HW_Token required for state-changing actions",
+        "observed_queries": [
+          "x=InternetGatewayDevice.X_HW_Security"
+        ],
+        "sources": [
+          "/html/bbsp/wlanmacfilter/wlanmacfilter.asp"
+        ],
+        "params_notes": "`x=InternetGatewayDevice.X_HW_Security` / `...WLANMacFilter`"
+      },
+      {
+        "path": "/cgi-bin/gdipupdt.cgi",
+        "category": "Session & generic",
+        "purpose": "Default DDNS provider update URL stored in DDNS configuration (e.g. no-ip/other provider); frontend sets it as an address field and does not call it during normal UI browsing.",
+        "method": "configured URL (DDNS service dependent)",
+        "auth": "session cookie; x.X_HW_Token required for state-changing actions",
+        "observed_queries": [],
+        "sources": [
+          "/html/bbsp/ddns/ddns.asp",
+          "/resource/english/bbspdes.html"
+        ],
+        "params_notes": "Not called by UI JS; appears as value of SaltAddress/DDNS update URL"
+      },
+      {
+        "path": "/complexajax.cgi",
+        "category": "Session & generic",
+        "purpose": "Generic multi-object / AJAX delete operation used when a complex object (e.g. a DHCP conditional pool) must be removed.",
+        "method": "POST",
+        "auth": "session cookie; x.X_HW_Token required for state-changing actions",
+        "observed_queries": [
+          "Del_w=InternetGatewayDevice.LANDevice.1.LANHostConfigManagement.DHCPConditionalServingPool.2"
+        ],
+        "sources": [
+          "/html/bbsp/dhcp/dhcp.asp"
+        ],
+        "params_notes": "`Del_w=<TR-069 path>`, `RequestFile` optional; POST body + `x.X_HW_Token`"
+      },
+      {
+        "path": "/getajax.cgi",
+        "category": "Session & generic",
+        "purpose": "Generic read-only object/leaf query used by HwAjaxGetPara(). Returns hex-escaped JSON of requested leaves plus `result`.",
+        "method": "POST",
+        "auth": "session cookie; x.X_HW_Token required for state-changing actions",
+        "observed_queries": [],
+        "sources": [
+          "/resource/common/util.js"
+        ],
+        "params_notes": "query: `x=<ObjectPath>&RequestFile=<page>`; body: `Leaf1&Leaf2&...&x.X_HW_Token=<onttoken>`; verified: missing `RequestFile` -> `{ \"result\": 1 }`, valid request -> `{ \"leaf\": \"value\", ..., \"result\": 0 }`"
+      },
+      {
+        "path": "/login.cgi",
+        "category": "Session & generic",
+        "purpose": "Authenticate and create a web session (UserName + base64 PassWord + login token).",
+        "method": "POST",
+        "auth": "none (login token in form)",
+        "observed_queries": [],
+        "sources": [
+          "/login.asp"
+        ],
+        "params_notes": "`UserName`, `PassWord` (base64), `x.X_HW_Token=<GetRandCnt()>`; cookie `Cookie=body:Language:english:id=-1`"
+      },
+      {
+        "path": "/logout.cgi",
+        "category": "Session & generic",
+        "purpose": "Destroy the current web session and redirect to the login page.",
+        "method": "POST",
+        "auth": "session cookie",
+        "observed_queries": [
+          "RequestFile=html/logout.html"
+        ],
+        "sources": [
+          "/index.asp",
+          "/mainpage.asp"
+        ],
+        "params_notes": "`RequestFile=html/logout.html`"
+      },
+      {
+        "path": "/smartguide.cgi",
+        "category": "Session & generic",
+        "purpose": "Configuration-wizard bootstrap/guide action (initial setup or WAN guide flow).",
+        "method": "POST",
+        "auth": "session cookie; x.X_HW_Token required for state-changing actions",
+        "observed_queries": [
+          "1=1&RequestFile=CustomApp/adminguideframe.asp",
+          "1=1&RequestFile=index.asp"
+        ],
+        "sources": [
+          "/html/bbsp/wan/wan.asp",
+          "/html/ssmp/cfgguide/guideindex.asp"
+        ],
+        "params_notes": "`1=1&RequestFile=index.asp` or `RequestFile=CustomApp/adminguideframe.asp`"
+      },
+      {
+        "path": "/html/bbsp/maintenance/complex.cgi",
+        "category": "System Management",
+        "purpose": "Run network diagnostics (IPv4 ping, DNS lookup, traceroute, port/extend-port test) and set/stop run state.",
+        "method": "POST",
+        "auth": "session cookie; x.X_HW_Token required for state-changing actions",
+        "observed_queries": [
+          "RUNSTATE_FLAG=",
+          "x=InternetGatewayDevice.DNS.Diagnostics.NSLookupDiagnostics&RUNSTATE_FLAG=",
+          "x=InternetGatewayDevice.IPPingDiagnostics&RUNSTATE_FLAG=",
+          "x=InternetGatewayDevice.TraceRouteDiagnostics&RUNSTATE_FLAG=",
+          "x=InternetGatewayDevice.X_HW_DEBUG.BBSP.ExtendPortTransCheck&RUNSTATE_FLAG="
+        ],
+        "sources": [
+          "/html/bbsp/maintenance/diagnosecommon.asp"
+        ],
+        "params_notes": "`x=InternetGatewayDevice.IPPingDiagnostics`, `...DNS.Diagnostics.NSLookupDiagnostics`, `...TraceRouteDiagnostics`, `...ExtendPortTransCheck`, `RUNSTATE_FLAG=<flag>`"
+      },
+      {
+        "path": "/html/bbsp/maintenance/maintenancend.cgi",
+        "category": "System Management",
+        "purpose": "Download the maintenance diagnostic log.",
+        "method": "POST",
+        "auth": "session cookie; x.X_HW_Token required for state-changing actions",
+        "observed_queries": [
+          "FileType=log&RequestFile=html/bbsp/maintenance/diagnosecommon.asp"
+        ],
+        "sources": [
+          "/html/bbsp/maintenance/diagnosecommon.asp"
+        ],
+        "params_notes": "`FileType=log&RequestFile=html/bbsp/maintenance/diagnosecommon.asp`"
+      },
+      {
+        "path": "/html/bbsp/remotepktmirror/startmirpkgaction.cgi",
+        "category": "System Management",
+        "purpose": "Start remote packet-mirror capture.",
+        "method": "POST",
+        "auth": "session cookie; x.X_HW_Token required for state-changing actions",
+        "observed_queries": [],
+        "sources": [
+          "/html/bbsp/remotepktmirror/remotepktmirror.asp"
+        ]
+      },
+      {
+        "path": "/html/bbsp/remotepktmirror/stopmirpkgaction.cgi",
+        "category": "System Management",
+        "purpose": "Stop remote packet-mirror capture.",
+        "method": "POST",
+        "auth": "session cookie; x.X_HW_Token required for state-changing actions",
+        "observed_queries": [
+          "RequestFile=html/bbsp/remotepktmirror/remotepktmirror.asp"
+        ],
+        "sources": [
+          "/html/bbsp/remotepktmirror/remotepktmirror.asp"
+        ],
+        "params_notes": "`RequestFile=html/bbsp/remotepktmirror/remotepktmirror.asp`"
+      },
+      {
+        "path": "/html/ssmp/accoutcfg/complex.cgi",
+        "category": "System Management",
+        "purpose": "Complex web account/Web-SSL configuration operation.",
+        "method": "POST",
+        "auth": "session cookie; x.X_HW_Token required for state-changing actions",
+        "observed_queries": [
+          "x=InternetGatewayDevice.UserInterface.X_HW_WebSslInfo"
+        ],
+        "sources": [
+          "/html/ssmp/accoutcfg/accountadmin.asp"
+        ],
+        "params_notes": "`x=InternetGatewayDevice.UserInterface.X_HW_WebSslInfo`"
+      },
+      {
+        "path": "/html/ssmp/accoutcfg/restoredefaultcfg.cgi",
+        "category": "System Management",
+        "purpose": "Restore default account/ONT management configuration.",
+        "method": "POST",
+        "auth": "session cookie; x.X_HW_Token required for state-changing actions",
+        "observed_queries": [],
+        "sources": [
+          "/html/ssmp/accoutcfg/ontmngt.asp"
+        ]
+      },
+      {
+        "path": "/html/ssmp/accoutcfg/set.cgi",
+        "category": "System Management",
+        "purpose": "Modify account/password and web SSL settings.",
+        "method": "POST",
+        "auth": "session cookie; x.X_HW_Token required for state-changing actions",
+        "observed_queries": [
+          "x=InternetGatewayDevice.UserInterface.X_HW_WebSslInfo&RequestFile=html/ssmp/accoutcfg/accountadmin.asp"
+        ],
+        "sources": [
+          "/html/ssmp/accoutcfg/accountadmin.asp",
+          "/html/ssmp/accoutcfg/ontmngt.asp"
+        ],
+        "params_notes": "`x=...X_HW_WebUserInfo` or `x=InternetGatewayDevice.UserInterface.X_HW_WebSslInfo&RequestFile=html/ssmp/accoutcfg/accountadmin.asp`"
+      },
+      {
+        "path": "/html/ssmp/accoutcfg/setajax.cgi",
+        "category": "System Management",
+        "purpose": "AJAX modify of a web user account/privilege.",
+        "method": "POST",
+        "auth": "session cookie; x.X_HW_Token required for state-changing actions",
+        "observed_queries": [
+          "x=InternetGatewayDevice.UserInterface.X_HW_WebUserInfo."
+        ],
+        "sources": [
+          "/html/ssmp/accoutcfg/ontmngt.asp"
+        ],
+        "params_notes": "`x=InternetGatewayDevice.UserInterface.X_HW_WebUserInfo.<n>`"
+      },
+      {
+        "path": "/html/ssmp/accoutcfg/websslcert.cgi",
+        "category": "System Management",
+        "purpose": "Upload/configure the web SSL certificate.",
+        "method": "POST",
+        "auth": "session cookie; x.X_HW_Token required for state-changing actions",
+        "observed_queries": [
+          "RequestFile=html/ssmp/accoutcfg/accountadmin.asp"
+        ],
+        "sources": [
+          "/html/ssmp/accoutcfg/accountadmin.asp"
+        ],
+        "params_notes": "`RequestFile=html/ssmp/accoutcfg/accountadmin.asp`"
+      },
+      {
+        "path": "/html/ssmp/cfgfile/cfgfiledown.cgi",
+        "category": "System Management",
+        "purpose": "Download/backup the router configuration file.",
+        "method": "POST",
+        "auth": "session cookie; x.X_HW_Token required for state-changing actions",
+        "observed_queries": [
+          "RequestFile=html/ssmp/cfgfile/cfgfile.asp"
+        ],
+        "sources": [
+          "/html/ssmp/cfgfile/cfgfile.asp"
+        ],
+        "params_notes": "`RequestFile=html/ssmp/cfgfile/cfgfile.asp`; body `x.X_HW_Token`"
+      },
+      {
+        "path": "/html/ssmp/cfgfile/cfgfileupload.cgi",
+        "category": "System Management",
+        "purpose": "Upload/restore a configuration file (multipart/form-data).",
+        "method": "POST",
+        "auth": "session cookie; x.X_HW_Token required for state-changing actions",
+        "observed_queries": [
+          "RequestFile=html/ssmp/reset/reset.asp&FileType=config&RequestToken=55ae0a9a7f1e2ac980dc2457c434f45c"
+        ],
+        "sources": [
+          "/html/ssmp/cfgfile/cfgfile.asp"
+        ],
+        "params_notes": "`RequestFile=html/ssmp/reset/reset.asp&FileType=config&RequestToken=<token>`; form field name `fr_uploadSetting`"
+      },
+      {
+        "path": "/html/ssmp/cfgfile/set.cgi",
+        "category": "System Management",
+        "purpose": "Configuration file management action (e.g. restore/import related set).",
+        "method": "POST",
+        "auth": "session cookie; x.X_HW_Token required for state-changing actions",
+        "observed_queries": [],
+        "sources": [
+          "/html/ssmp/cfgfile/cfgfile.asp"
+        ]
+      },
+      {
+        "path": "/html/ssmp/collect/colleInfodown.cgi",
+        "category": "System Management",
+        "purpose": "Download collected fault-diagnostic package.",
+        "method": "POST",
+        "auth": "session cookie; x.X_HW_Token required for state-changing actions",
+        "observed_queries": [
+          "FileType=fault&RequestFile=html/ssmp/collect/collectInfo.asp"
+        ],
+        "sources": [
+          "/html/ssmp/collect/collectInfo.asp"
+        ],
+        "params_notes": "`FileType=fault&RequestFile=html/ssmp/collect/collectInfo.asp`; `x.X_HW_Token`, `logtype=opt`"
+      },
+      {
+        "path": "/html/ssmp/collect/collectFaultInfo.cgi",
+        "category": "System Management",
+        "purpose": "Start fault-information collection.",
+        "method": "POST",
+        "auth": "session cookie; x.X_HW_Token required for state-changing actions",
+        "observed_queries": [
+          "RequestFile=html/ssmp/collect/collectInfo.asp"
+        ],
+        "sources": [
+          "/html/ssmp/collect/collectInfo.asp"
+        ],
+        "params_notes": "`RequestFile=html/ssmp/collect/collectInfo.asp`; body `FaultCmdParams`, `FaultType`, `x.X_HW_Token`"
+      },
+      {
+        "path": "/html/ssmp/debuglog/debuglogdown.cgi",
+        "category": "System Management",
+        "purpose": "Download the debug log.",
+        "method": "POST",
+        "auth": "session cookie; x.X_HW_Token required for state-changing actions",
+        "observed_queries": [
+          "FileType=debuglog&RequestFile=html/ssmp/debuglog/debuglogview.asp"
+        ],
+        "sources": [
+          "/html/ssmp/debuglog/debuglogview.asp"
+        ],
+        "params_notes": "`FileType=debuglog&RequestFile=html/ssmp/debuglog/debuglogview.asp`; body `logtype=opt`, `x.X_HW_Token`"
+      },
+      {
+        "path": "/html/ssmp/dlna/complex.cgi",
+        "category": "System Management",
+        "purpose": "Complex DLNA/media-sharing configuration operation.",
+        "method": "POST",
+        "auth": "session cookie; x.X_HW_Token required for state-changing actions",
+        "observed_queries": [],
+        "sources": [
+          "/html/ssmp/dlna/dlna.asp"
+        ],
+        "params_notes": "`x=<DLNA/DMS object path>`"
+      },
+      {
+        "path": "/html/ssmp/dlna/del.cgi",
+        "category": "System Management",
+        "purpose": "Delete a DLNA/media-sharing entry/rule.",
+        "method": "POST",
+        "auth": "session cookie; x.X_HW_Token required for state-changing actions",
+        "observed_queries": [
+          "RequestFile=html/ssmp/dlna/dlna.asp"
+        ],
+        "sources": [
+          "/html/ssmp/dlna/dlna.asp"
+        ],
+        "params_notes": "`RequestFile=html/ssmp/dlna/dlna.asp`"
+      },
+      {
+        "path": "/html/ssmp/dlna/set.cgi",
+        "category": "System Management",
+        "purpose": "Configure Media Sharing / DMS service settings.",
+        "method": "POST",
+        "auth": "session cookie; x.X_HW_Token required for state-changing actions",
+        "observed_queries": [
+          "x=InternetGatewayDevice.Services.X_HW_DmsService&RequestFile=html/ssmp/dlna/dlna.asp"
+        ],
+        "sources": [
+          "/html/ssmp/dlna/dlna.asp"
+        ],
+        "params_notes": "`x=InternetGatewayDevice.Services.X_HW_DmsService&RequestFile=html/ssmp/dlna/dlna.asp`"
+      },
+      {
+        "path": "/html/ssmp/fireware/Firmwareupload.cgi",
+        "category": "System Management",
+        "purpose": "Upload a firmware image for upgrade (multipart/form-data).",
+        "method": "POST",
+        "auth": "session cookie; x.X_HW_Token required for state-changing actions",
+        "observed_queries": [
+          "RequestFile=html/ssmp/reset/reset.asp&FileType=image"
+        ],
+        "sources": [
+          "/html/ssmp/fireware/firmware.asp"
+        ],
+        "params_notes": "`RequestFile=html/ssmp/reset/reset.asp&FileType=image`"
+      },
+      {
+        "path": "/html/ssmp/fireware/set.cgi",
+        "category": "System Management",
+        "purpose": "Configure automatic firmware update settings or trigger upgrade action.",
+        "method": "POST",
+        "auth": "session cookie; x.X_HW_Token required for state-changing actions",
+        "observed_queries": [
+          "x=InternetGatewayDevice.X_HW_AutoUpdate"
+        ],
+        "sources": [
+          "/html/ssmp/fireware/firmware.asp"
+        ],
+        "params_notes": "`x=InternetGatewayDevice.X_HW_AutoUpdate`"
+      },
+      {
+        "path": "/html/ssmp/maintain/HWDiagnoseOpt.cgi",
+        "category": "System Management",
+        "purpose": "Initialize / request options for one-click smart diagnosis.",
+        "method": "POST",
+        "auth": "session cookie; x.X_HW_Token required for state-changing actions",
+        "observed_queries": [
+          "RequestFile=html/ssmp/maintain/smartdiagnose.asp"
+        ],
+        "sources": [
+          "/html/ssmp/maintain/smartdiagnose.asp"
+        ],
+        "params_notes": "`RequestFile=html/ssmp/maintain/smartdiagnose.asp`; body `x.X_HW_Token`"
+      },
+      {
+        "path": "/html/ssmp/maintain/SetTestState.cgi",
+        "category": "System Management",
+        "purpose": "Start the VoIP test component of smart diagnosis.",
+        "method": "POST",
+        "auth": "session cookie; x.X_HW_Token required for state-changing actions",
+        "observed_queries": [
+          "x=InternetGatewayDevice.X_HW_DEBUG.VSPA.TotalTest"
+        ],
+        "sources": [
+          "/html/ssmp/maintain/smartdiagnose.asp"
+        ],
+        "params_notes": "`x=InternetGatewayDevice.X_HW_DEBUG.VSPA.TotalTest&RequestFile=html/ssmp/maintain/smartdiagnose.asp`; body `x.TestState=Requested`"
+      },
+      {
+        "path": "/html/ssmp/maintain/complex.cgi",
+        "category": "System Management",
+        "purpose": "Set one-click diagnosis run state (start/stop phases).",
+        "method": "POST",
+        "auth": "session cookie; x.X_HW_Token required for state-changing actions",
+        "observed_queries": [
+          "RUNSTATE_FLAG="
+        ],
+        "sources": [
+          "/html/ssmp/maintain/smartdiagnose.asp"
+        ],
+        "params_notes": "`RUNSTATE_FLAG=<flag>`; body `RUNSTATE_FLAG.value=<value>&x.X_HW_Token`"
+      },
+      {
+        "path": "/html/ssmp/maintain/complexajax.cgi",
+        "category": "System Management",
+        "purpose": "Run the AJAX equipment/port diagnostic test within smart diagnosis.",
+        "method": "POST",
+        "auth": "session cookie; x.X_HW_Token required for state-changing actions",
+        "observed_queries": [
+          "x=InternetGatewayDevice.X_HW_DEBUG.BBSP.ExtendPortTransCheck&RUNSTATE_FLAG="
+        ],
+        "sources": [
+          "/html/ssmp/maintain/smartdiagnose.asp"
+        ],
+        "params_notes": "`x=InternetGatewayDevice.X_HW_DEBUG.BBSP.ExtendPortTransCheck&RUNSTATE_FLAG=<flag>&RequestFile=/html/ssmp/maintain/smartdiagnose.asp`; body `RUNSTATE_FLAG.value=...&x.X_HW_Token`"
+      },
+      {
+        "path": "/html/ssmp/samba/addcfg.cgi",
+        "category": "System Management",
+        "purpose": "Add a Samba share / storage service configuration (grouped parameters).",
+        "method": "POST",
+        "auth": "session cookie; x.X_HW_Token required for state-changing actions",
+        "observed_queries": [],
+        "sources": [
+          "/html/ssmp/samba/sambasmart.asp"
+        ],
+        "params_notes": "`x=<Samba share path>`"
+      },
+      {
+        "path": "/html/ssmp/samba/ajaxset.cgi",
+        "category": "System Management",
+        "purpose": "AJAX modify of Samba/storage settings.",
+        "method": "POST",
+        "auth": "session cookie; x.X_HW_Token required for state-changing actions",
+        "observed_queries": [],
+        "sources": [
+          "/html/ssmp/samba/sambasmart.asp"
+        ],
+        "params_notes": "`x=<Samba storage path>`"
+      },
+      {
+        "path": "/html/ssmp/samba/complex.cgi",
+        "category": "System Management",
+        "purpose": "Complex Samba/storage configuration operation.",
+        "method": "POST",
+        "auth": "session cookie; x.X_HW_Token required for state-changing actions",
+        "observed_queries": [],
+        "sources": [
+          "/html/ssmp/samba/sambasmart.asp"
+        ],
+        "params_notes": "`x=<Samba object path>`"
+      },
+      {
+        "path": "/html/ssmp/samba/del.cgi",
+        "category": "System Management",
+        "purpose": "Delete a Samba share / user / rule.",
+        "method": "POST",
+        "auth": "session cookie; x.X_HW_Token required for state-changing actions",
+        "observed_queries": [
+          "RequestFile=html/ssmp/samba/sambasmart.asp"
+        ],
+        "sources": [
+          "/html/ssmp/samba/sambasmart.asp"
+        ],
+        "params_notes": "`RequestFile=html/ssmp/samba/sambasmart.asp`"
+      },
+      {
+        "path": "/html/ssmp/samba/set.cgi",
+        "category": "System Management",
+        "purpose": "Configure Samba/StorageService network server settings.",
+        "method": "POST",
+        "auth": "session cookie; x.X_HW_Token required for state-changing actions",
+        "observed_queries": [
+          "x=InternetGatewayDevice.Services.StorageService.1.NetworkServer&RequestFile=html/ssmp/samba/sambasmart.asp"
+        ],
+        "sources": [
+          "/html/ssmp/samba/sambasmart.asp"
+        ],
+        "params_notes": "`x=InternetGatewayDevice.Services.StorageService.1.NetworkServer&RequestFile=html/ssmp/samba/sambasmart.asp`"
+      },
+      {
+        "path": "/html/ssmp/sntp/set.cgi",
+        "category": "System Management",
+        "purpose": "Configure time zone / NTP client settings.",
+        "method": "POST",
+        "auth": "session cookie; x.X_HW_Token required for state-changing actions",
+        "observed_queries": [
+          "x=InternetGatewayDevice.Time&RequestFile=html/ssmp/sntp/sntp.asp",
+          "y=InternetGatewayDevice.Time&RequestFile=html/ssmp/sntp/sntp.asp"
+        ],
+        "sources": [
+          "/html/ssmp/sntp/sntp.asp"
+        ],
+        "params_notes": "`x=InternetGatewayDevice.Time&RequestFile=html/ssmp/sntp/sntp.asp`, `y=InternetGatewayDevice.Time&RequestFile=...`"
+      },
+      {
+        "path": "/html/ssmp/tr069/certification.cgi",
+        "category": "System Management",
+        "purpose": "TR-069 certificate/authentication operation.",
+        "method": "POST",
+        "auth": "session cookie; x.X_HW_Token required for state-changing actions",
+        "observed_queries": [
+          "RequestFile=html/ssmp/reset/reset.asp"
+        ],
+        "sources": [
+          "/html/ssmp/tr069/tr069.asp"
+        ],
+        "params_notes": "`RequestFile=html/ssmp/reset/reset.asp`"
+      },
+      {
+        "path": "/html/ssmp/tr069/complex.cgi",
+        "category": "System Management",
+        "purpose": "Complex TR-069 ManagementServer configuration operation.",
+        "method": "POST",
+        "auth": "session cookie; x.X_HW_Token required for state-changing actions",
+        "observed_queries": [
+          "x=InternetGatewayDevice.ManagementServer"
+        ],
+        "sources": [
+          "/html/ssmp/tr069/tr069.asp"
+        ],
+        "params_notes": "`x=InternetGatewayDevice.ManagementServer`"
+      },
+      {
+        "path": "/html/ssmp/tr069/set.cgi",
+        "category": "System Management",
+        "purpose": "Modify TR-069/ACS ManagementServer settings.",
+        "method": "POST",
+        "auth": "session cookie; x.X_HW_Token required for state-changing actions",
+        "observed_queries": [
+          "x=InternetGatewayDevice.ManagementServer&RequestFile=html/ssmp/tr069/tr069.asp"
+        ],
+        "sources": [
+          "/html/ssmp/tr069/tr069.asp"
+        ],
+        "params_notes": "`x=InternetGatewayDevice.ManagementServer&RequestFile=html/ssmp/tr069/tr069.asp`"
+      },
+      {
+        "path": "/html/ssmp/userlog/logviewdown.cgi",
+        "category": "System Management",
+        "purpose": "Download/export the user log.",
+        "method": "POST",
+        "auth": "session cookie; x.X_HW_Token required for state-changing actions",
+        "observed_queries": [
+          "FileType=log&RequestFile=html/ssmp/userlog/logview.asp"
+        ],
+        "sources": [
+          "/html/ssmp/userlog/logview.asp"
+        ],
+        "params_notes": "`FileType=log&RequestFile=html/ssmp/userlog/logview.asp`; body `x.X_HW_Token`"
+      },
+      {
+        "path": "/html/ssmp/userlog/set.cgi",
+        "category": "System Management",
+        "purpose": "Configure user log/syslog settings or clear log action.",
+        "method": "POST",
+        "auth": "session cookie; x.X_HW_Token required for state-changing actions",
+        "observed_queries": [
+          "RequestFile=html/ssmp/userlog/logview.asp",
+          "x=InternetGatewayDevice.DeviceInfo.X_HW_Syslog"
+        ],
+        "sources": [
+          "/html/ssmp/userlog/logview.asp"
+        ],
+        "params_notes": "`x=InternetGatewayDevice.DeviceInfo.X_HW_Syslog`, `RequestFile=html/ssmp/userlog/logview.asp`"
+      },
+      {
+        "path": "/html/voip/changeprotocol/set.cgi",
+        "category": "VoIP",
+        "purpose": "Switch VoIP signaling protocol (SIP / H.248) or related signaling profile.",
+        "method": "POST",
+        "auth": "session cookie; x.X_HW_Token required for state-changing actions",
+        "observed_queries": [],
+        "sources": [
+          "/html/voip/changeprotocol/voipchangeprotocol.asp"
+        ],
+        "params_notes": "`x=<AllSignal domain>&RequestFile=html/voip/changeprotocol/voipchangeprotocol.asp`"
+      },
+      {
+        "path": "/html/voip/statistic/set.cgi",
+        "category": "VoIP",
+        "purpose": "Configure/reset VoIP statistics collection.",
+        "method": "POST",
+        "auth": "session cookie; x.X_HW_Token required for state-changing actions",
+        "observed_queries": [],
+        "sources": [
+          "/html/voip/statistic/voipstatistic.asp"
+        ],
+        "params_notes": "`x=InternetGatewayDevice.Services.VoiceService.1.PhyInterface.<n>.X_HW_Stats`"
+      },
+      {
+        "path": "/html/voip/status/set.cgi",
+        "category": "VoIP",
+        "purpose": "VoIP service maintenance action (e.g. reset/re-register voice service).",
+        "method": "POST",
+        "auth": "session cookie; x.X_HW_Token required for state-changing actions",
+        "observed_queries": [],
+        "sources": [
+          "/html/voip/status/h248voipmaintain.asp",
+          "/html/voip/status/sipvoipmaintain.asp"
+        ],
+        "params_notes": "`x=InternetGatewayDevice.Services.VoiceService.1&RequestFile=html/voip/status/voipmaintain.asp`"
+      },
+      {
+        "path": "/html/voip/voipinterface/SetVoiceVagIndex.cgi",
+        "category": "VoIP",
+        "purpose": "Select the active voice interface / VAG index for VoIP interface pages.",
+        "method": "POST",
+        "auth": "session cookie; x.X_HW_Token required for state-changing actions",
+        "observed_queries": [
+          "vagIndex="
+        ],
+        "sources": [
+          "/html/voip/voipinterface/sipvoipinterface.asp"
+        ],
+        "params_notes": "`vagIndex=<n>`"
+      },
+      {
+        "path": "/html/voip/voipinterface/complex.cgi",
+        "category": "VoIP",
+        "purpose": "Complex VoIP interface configuration across profile/SIP/digit-map objects.",
+        "method": "POST",
+        "auth": "session cookie; x.X_HW_Token required for state-changing actions",
+        "observed_queries": [],
+        "sources": [
+          "/html/voip/voipinterface/h248voipinterface.asp",
+          "/html/voip/voipinterface/sipvoipinterface.asp"
+        ],
+        "params_notes": "`x=<profile domain>`, `y=<profile>.SIP`, `z=<profile>.SIP.X_HW_SIPDigitmap.1`, `RequestFile=html/voip/voipinterface/voipinterface.asp`"
+      },
+      {
+        "path": "/html/voip/voipinterface/del.cgi",
+        "category": "VoIP",
+        "purpose": "Delete a VoIP interface/profile/line.",
+        "method": "POST",
+        "auth": "session cookie; x.X_HW_Token required for state-changing actions",
+        "observed_queries": [
+          "RequestFile=html/voip/voipinterface/voipinterface.asp"
+        ],
+        "sources": [
+          "/html/voip/voipinterface/h248voipinterface.asp",
+          "/html/voip/voipinterface/sipvoipinterface.asp"
+        ],
+        "params_notes": "`RequestFile=html/voip/voipinterface/voipinterface.asp`"
+      },
+      {
+        "path": "/html/voip/voipinterface/set.cgi",
+        "category": "VoIP",
+        "purpose": "Modify a VoIP interface / SIP profile.",
+        "method": "POST",
+        "auth": "session cookie; x.X_HW_Token required for state-changing actions",
+        "observed_queries": [],
+        "sources": [
+          "/html/voip/voipinterface/h248voipinterface.asp",
+          "/html/voip/voipinterface/sipvoipinterface.asp"
+        ],
+        "params_notes": "`x/y/z=<voice profile paths>`, `Add_b=/c=` on TelMex variant; `RequestFile=html/voip/voipinterface/voipinterface.asp`"
+      },
+      {
+        "path": "/html/voip/voipuser/SetVoiceVagIndex.cgi",
+        "category": "VoIP",
+        "purpose": "Select the active voice user/VAG index for VoIP user pages.",
+        "method": "POST",
+        "auth": "session cookie; x.X_HW_Token required for state-changing actions",
+        "observed_queries": [
+          "vagIndex="
+        ],
+        "sources": [
+          "/html/voip/voipuser/sipvoipuser.asp"
+        ],
+        "params_notes": "`vagIndex=<n>`"
+      },
+      {
+        "path": "/html/voip/voipuser/set.cgi",
+        "category": "VoIP",
+        "purpose": "Modify VoIP user / SIP account / line configuration.",
+        "method": "POST",
+        "auth": "session cookie; x.X_HW_Token required for state-changing actions",
+        "observed_queries": [],
+        "sources": [
+          "/html/voip/voipuser/h248voipuser.asp",
+          "/html/voip/voipuser/sipvoipuser.asp"
+        ],
+        "params_notes": "`x=<voip user path>`, `RequestFile=html/voip/voipuser/voipuser.asp`"
+      },
+      {
+        "path": "/html/bbsp/common/del.cgi",
+        "category": "WAN / LAN / Routing",
+        "purpose": "Generic delete helper used by WAN list pages.",
+        "method": "POST",
+        "auth": "session cookie; x.X_HW_Token required for state-changing actions",
+        "observed_queries": [],
+        "sources": [
+          "/html/bbsp/common/wan_list.asp"
+        ],
+        "params_notes": "`RequestFile`; object/instance path in POST body"
+      },
+      {
+        "path": "/html/bbsp/common/globeset.cgi",
+        "category": "WAN / LAN / Routing",
+        "purpose": "Global set used to apply a WAN connection-control change globally (e.g. connect/disconnect all/selected WAN).",
+        "method": "POST",
+        "auth": "session cookie; x.X_HW_Token required for state-changing actions",
+        "observed_queries": [],
+        "sources": [
+          "/html/bbsp/common/ontstate.asp"
+        ],
+        "params_notes": "`x=<WAN domain>&RequestFile=html/bbsp/waninfo/waninfowaitglobe.html`; body `x.X_HW_ConnectionControl`"
+      },
+      {
+        "path": "/html/bbsp/common/set.cgi",
+        "category": "WAN / LAN / Routing",
+        "purpose": "Common object set used by ONT/WAN state pages, e.g. connect/disconnect a WAN connection.",
+        "method": "POST",
+        "auth": "session cookie; x.X_HW_Token required for state-changing actions",
+        "observed_queries": [],
+        "sources": [
+          "/html/bbsp/common/ontstate.asp"
+        ],
+        "params_notes": "`x=<WAN domain>&RequestFile=...`; body `x.X_HW_ConnectionControl=<action>`"
+      },
+      {
+        "path": "/html/bbsp/dhcp/add.cgi",
+        "category": "WAN / LAN / Routing",
+        "purpose": "Add a secondary LAN IP interface / DHCP slave address.",
+        "method": "POST",
+        "auth": "session cookie; x.X_HW_Token required for state-changing actions",
+        "observed_queries": [],
+        "sources": [
+          "/html/bbsp/dhcp/dhcp.asp"
+        ],
+        "params_notes": "`z=InternetGatewayDevice.LANDevice.1.LANHostConfigManagement.IPInterface&RequestFile=html/not_find_file.asp`"
+      },
+      {
+        "path": "/html/bbsp/dhcp/set.cgi",
+        "category": "WAN / LAN / Routing",
+        "purpose": "Modify LAN DHCP / IP interface configuration (including secondary/slave address).",
+        "method": "POST",
+        "auth": "session cookie; x.X_HW_Token required for state-changing actions",
+        "observed_queries": [],
+        "sources": [
+          "/html/bbsp/dhcp/dhcp.asp"
+        ],
+        "params_notes": "`x=InternetGatewayDevice.LANDevice.1.LANHostConfigManagement.IPInterface.1`, `z=...IPInterface.2`"
+      },
+      {
+        "path": "/html/bbsp/dhcpservercfg/add.cgi",
+        "category": "WAN / LAN / Routing",
+        "purpose": "Add a conditional DHCP serving pool.",
+        "method": "POST",
+        "auth": "session cookie; x.X_HW_Token required for state-changing actions",
+        "observed_queries": [
+          "x=InternetGatewayDevice.LANDevice.1.LANHostConfigManagement.DHCPConditionalServingPool"
+        ],
+        "sources": [
+          "/html/bbsp/dhcpservercfg/dhcp2.asp"
+        ],
+        "params_notes": "`x=InternetGatewayDevice.LANDevice.1.LANHostConfigManagement.DHCPConditionalServingPool`"
+      },
+      {
+        "path": "/html/bbsp/dhcpservercfg/del.cgi",
+        "category": "WAN / LAN / Routing",
+        "purpose": "Delete a conditional DHCP serving pool.",
+        "method": "POST",
+        "auth": "session cookie; x.X_HW_Token required for state-changing actions",
+        "observed_queries": [],
+        "sources": [
+          "/html/bbsp/dhcpservercfg/dhcp2.asp"
+        ]
+      },
+      {
+        "path": "/html/bbsp/dhcpservercfg/set.cgi",
+        "category": "WAN / LAN / Routing",
+        "purpose": "Modify DHCP server / conditional pool configuration.",
+        "method": "POST",
+        "auth": "session cookie; x.X_HW_Token required for state-changing actions",
+        "observed_queries": [],
+        "sources": [
+          "/html/bbsp/dhcpservercfg/dhcp2.asp"
+        ]
+      },
+      {
+        "path": "/html/bbsp/dhcpstatic/add.cgi",
+        "category": "WAN / LAN / Routing",
+        "purpose": "Add a static DHCP reservation.",
+        "method": "POST",
+        "auth": "session cookie; x.X_HW_Token required for state-changing actions",
+        "observed_queries": [],
+        "sources": [
+          "/html/bbsp/dhcpstatic/dhcpstatic.asp"
+        ]
+      },
+      {
+        "path": "/html/bbsp/dhcpstatic/del.cgi",
+        "category": "WAN / LAN / Routing",
+        "purpose": "Delete a static DHCP reservation.",
+        "method": "POST",
+        "auth": "session cookie; x.X_HW_Token required for state-changing actions",
+        "observed_queries": [],
+        "sources": [
+          "/html/bbsp/dhcpstatic/dhcpstatic.asp"
+        ]
+      },
+      {
+        "path": "/html/bbsp/dhcpstatic/set.cgi",
+        "category": "WAN / LAN / Routing",
+        "purpose": "Modify a static DHCP reservation / DHCP static config.",
+        "method": "POST",
+        "auth": "session cookie; x.X_HW_Token required for state-changing actions",
+        "observed_queries": [],
+        "sources": [
+          "/html/bbsp/dhcpstatic/dhcpstatic.asp"
+        ]
+      },
+      {
+        "path": "/html/bbsp/dhcpstaticaddr/add.cgi",
+        "category": "WAN / LAN / Routing",
+        "purpose": "Add a DHCPv6 static address allocation.",
+        "method": "POST",
+        "auth": "session cookie; x.X_HW_Token required for state-changing actions",
+        "observed_queries": [
+          "x=InternetGatewayDevice.LANDevice.1.X_HW_DHCPv6.Server.StaticAllocation"
+        ],
+        "sources": [
+          "/html/bbsp/dhcpstaticaddr/dhcpstaticaddress.asp"
+        ],
+        "params_notes": "`x=InternetGatewayDevice.LANDevice.1.X_HW_DHCPv6.Server.StaticAllocation`"
+      },
+      {
+        "path": "/html/bbsp/dhcpstaticaddr/del.cgi",
+        "category": "WAN / LAN / Routing",
+        "purpose": "Delete a DHCPv6 static address allocation.",
+        "method": "POST",
+        "auth": "session cookie; x.X_HW_Token required for state-changing actions",
+        "observed_queries": [],
+        "sources": [
+          "/html/bbsp/dhcpstaticaddr/dhcpstaticaddress.asp"
+        ]
+      },
+      {
+        "path": "/html/bbsp/dhcpstaticaddr/set.cgi",
+        "category": "WAN / LAN / Routing",
+        "purpose": "Modify DHCPv6 static allocations / server settings.",
+        "method": "POST",
+        "auth": "session cookie; x.X_HW_Token required for state-changing actions",
+        "observed_queries": [],
+        "sources": [
+          "/html/bbsp/dhcpstaticaddr/dhcpstaticaddress.asp"
+        ]
+      },
+      {
+        "path": "/html/bbsp/dnsconfiguration/add.cgi",
+        "category": "WAN / LAN / Routing",
+        "purpose": "Add a static DNS host entry.",
+        "method": "POST",
+        "auth": "session cookie; x.X_HW_Token required for state-changing actions",
+        "observed_queries": [],
+        "sources": [
+          "/html/bbsp/dnsconfiguration/dnsconfigcommon.asp"
+        ]
+      },
+      {
+        "path": "/html/bbsp/dnsconfiguration/del.cgi",
+        "category": "WAN / LAN / Routing",
+        "purpose": "Delete a static DNS host entry.",
+        "method": "POST",
+        "auth": "session cookie; x.X_HW_Token required for state-changing actions",
+        "observed_queries": [
+          "x=InternetGatewayDevice.X_HW_DNS.HOSTS&RequestFile=html/bbsp/dnsconfiguration/dnsconfigcommon.asp"
+        ],
+        "sources": [
+          "/html/bbsp/dnsconfiguration/dnsconfigcommon.asp"
+        ],
+        "params_notes": "`x=InternetGatewayDevice.X_HW_DNS.HOSTS&RequestFile=html/bbsp/dnsconfiguration/dnsconfigcommon.asp`"
+      },
+      {
+        "path": "/html/bbsp/dnsconfiguration/set.cgi",
+        "category": "WAN / LAN / Routing",
+        "purpose": "Modify static DNS / DNS configuration.",
+        "method": "POST",
+        "auth": "session cookie; x.X_HW_Token required for state-changing actions",
+        "observed_queries": [],
+        "sources": [
+          "/html/bbsp/dnsconfiguration/dnsconfigcommon.asp"
+        ]
+      },
+      {
+        "path": "/html/bbsp/dynamicroute/add.cgi",
+        "category": "WAN / LAN / Routing",
+        "purpose": "Add a dynamic route / RIP interface setting.",
+        "method": "POST",
+        "auth": "session cookie; x.X_HW_Token required for state-changing actions",
+        "observed_queries": [
+          "x=InternetGatewayDevice.X_HW_RIP.InterfaceSetting&RequestFile=html/bbsp/dynamicroute/dynamicroute.asp"
+        ],
+        "sources": [
+          "/html/bbsp/dynamicroute/dynamicroute.asp"
+        ],
+        "params_notes": "`x=InternetGatewayDevice.X_HW_RIP.InterfaceSetting&RequestFile=html/bbsp/dynamicroute/dynamicroute.asp`"
+      },
+      {
+        "path": "/html/bbsp/dynamicroute/del.cgi",
+        "category": "WAN / LAN / Routing",
+        "purpose": "Delete a dynamic route / RIP interface setting.",
+        "method": "POST",
+        "auth": "session cookie; x.X_HW_Token required for state-changing actions",
+        "observed_queries": [],
+        "sources": [
+          "/html/bbsp/dynamicroute/dynamicroute.asp"
+        ]
+      },
+      {
+        "path": "/html/bbsp/dynamicroute/set.cgi",
+        "category": "WAN / LAN / Routing",
+        "purpose": "Modify RIP / dynamic routing configuration.",
+        "method": "POST",
+        "auth": "session cookie; x.X_HW_Token required for state-changing actions",
+        "observed_queries": [],
+        "sources": [
+          "/html/bbsp/dynamicroute/dynamicroute.asp"
+        ]
+      },
+      {
+        "path": "/html/bbsp/ipv6defaultroute/add.cgi",
+        "category": "WAN / LAN / Routing",
+        "purpose": "Add an IPv6 default route entry.",
+        "method": "POST",
+        "auth": "session cookie; x.X_HW_Token required for state-changing actions",
+        "observed_queries": [],
+        "sources": [
+          "/html/bbsp/ipv6defaultroute/defaultroute.asp"
+        ]
+      },
+      {
+        "path": "/html/bbsp/ipv6defaultroute/del.cgi",
+        "category": "WAN / LAN / Routing",
+        "purpose": "Delete an IPv6 default route entry.",
+        "method": "POST",
+        "auth": "session cookie; x.X_HW_Token required for state-changing actions",
+        "observed_queries": [],
+        "sources": [
+          "/html/bbsp/ipv6defaultroute/defaultroute.asp"
+        ]
+      },
+      {
+        "path": "/html/bbsp/ipv6defaultroute/set.cgi",
+        "category": "WAN / LAN / Routing",
+        "purpose": "Modify IPv6 default route configuration.",
+        "method": "POST",
+        "auth": "session cookie; x.X_HW_Token required for state-changing actions",
+        "observed_queries": [],
+        "sources": [
+          "/html/bbsp/ipv6defaultroute/defaultroute.asp"
+        ]
+      },
+      {
+        "path": "/html/bbsp/ipv6staticroute/add.cgi",
+        "category": "WAN / LAN / Routing",
+        "purpose": "Add an IPv6 static route.",
+        "method": "POST",
+        "auth": "session cookie; x.X_HW_Token required for state-changing actions",
+        "observed_queries": [],
+        "sources": [
+          "/html/bbsp/ipv6staticroute/ipv6staticroute.asp"
+        ]
+      },
+      {
+        "path": "/html/bbsp/ipv6staticroute/del.cgi",
+        "category": "WAN / LAN / Routing",
+        "purpose": "Delete an IPv6 static route.",
+        "method": "POST",
+        "auth": "session cookie; x.X_HW_Token required for state-changing actions",
+        "observed_queries": [],
+        "sources": [
+          "/html/bbsp/ipv6staticroute/ipv6staticroute.asp"
+        ]
+      },
+      {
+        "path": "/html/bbsp/ipv6staticroute/set.cgi",
+        "category": "WAN / LAN / Routing",
+        "purpose": "Modify an IPv6 static route.",
+        "method": "POST",
+        "auth": "session cookie; x.X_HW_Token required for state-changing actions",
+        "observed_queries": [],
+        "sources": [
+          "/html/bbsp/ipv6staticroute/ipv6staticroute.asp"
+        ]
+      },
+      {
+        "path": "/html/bbsp/lanaddress/add.cgi",
+        "category": "WAN / LAN / Routing",
+        "purpose": "Add LAN IPv6 address / ULA prefix configuration.",
+        "method": "POST",
+        "auth": "session cookie; x.X_HW_Token required for state-changing actions",
+        "observed_queries": [
+          "o=InternetGatewayDevice.LANDevice.1.LANHostConfigManagement.X_HW_IPv6Interface.1.ULAIPv6Prefix.prefix"
+        ],
+        "sources": [
+          "/html/bbsp/lanaddress/lanaddress.asp"
+        ],
+        "params_notes": "`o=InternetGatewayDevice.LANDevice.1.LANHostConfigManagement.X_HW_IPv6Interface.1.ULAIPv6Prefix.prefix`"
+      },
+      {
+        "path": "/html/bbsp/lanaddress/set.cgi",
+        "category": "WAN / LAN / Routing",
+        "purpose": "Configure LAN DHCPv6 server / IPv6 interface addresses.",
+        "method": "POST",
+        "auth": "session cookie; x.X_HW_Token required for state-changing actions",
+        "observed_queries": [],
+        "sources": [
+          "/html/bbsp/lanaddress/lanaddress.asp"
+        ]
+      },
+      {
+        "path": "/html/bbsp/layer3/set.cgi",
+        "category": "WAN / LAN / Routing",
+        "purpose": "Configure LAN Layer 2/3 port and Layer3 interface settings.",
+        "method": "POST",
+        "auth": "session cookie; x.X_HW_Token required for state-changing actions",
+        "observed_queries": [],
+        "sources": [
+          "/html/bbsp/layer3/layer3.asp"
+        ]
+      },
+      {
+        "path": "/html/bbsp/network/set.cgi",
+        "category": "WAN / LAN / Routing",
+        "purpose": "Submit network/DHCP server settings from the DHCP server configuration page.",
+        "method": "POST",
+        "auth": "session cookie; x.X_HW_Token required for state-changing actions",
+        "observed_queries": [],
+        "sources": [
+          "/html/bbsp/dhcpservercfg/dhcp2.asp"
+        ]
+      },
+      {
+        "path": "/html/bbsp/route/set.cgi",
+        "category": "WAN / LAN / Routing",
+        "purpose": "Configure the default IPv4 route / Layer3 forwarding.",
+        "method": "POST",
+        "auth": "session cookie; x.X_HW_Token required for state-changing actions",
+        "observed_queries": [
+          "x=InternetGatewayDevice.Layer3Forwarding&RequestFile=html/bbsp/route/route.asp"
+        ],
+        "sources": [
+          "/html/bbsp/route/route.asp"
+        ],
+        "params_notes": "`x=InternetGatewayDevice.Layer3Forwarding&RequestFile=html/bbsp/route/route.asp`"
+      },
+      {
+        "path": "/html/bbsp/serviceroute/add.cgi",
+        "category": "WAN / LAN / Routing",
+        "purpose": "Add a policy/service route rule.",
+        "method": "POST",
+        "auth": "session cookie; x.X_HW_Token required for state-changing actions",
+        "observed_queries": [],
+        "sources": [
+          "/html/bbsp/serviceroute/serviceroute.asp"
+        ]
+      },
+      {
+        "path": "/html/bbsp/serviceroute/del.cgi",
+        "category": "WAN / LAN / Routing",
+        "purpose": "Delete a policy/service route rule.",
+        "method": "POST",
+        "auth": "session cookie; x.X_HW_Token required for state-changing actions",
+        "observed_queries": [],
+        "sources": [
+          "/html/bbsp/serviceroute/serviceroute.asp"
+        ]
+      },
+      {
+        "path": "/html/bbsp/serviceroute/set.cgi",
+        "category": "WAN / LAN / Routing",
+        "purpose": "Modify a policy/service route rule.",
+        "method": "POST",
+        "auth": "session cookie; x.X_HW_Token required for state-changing actions",
+        "observed_queries": [],
+        "sources": [
+          "/html/bbsp/serviceroute/serviceroute.asp"
+        ]
+      },
+      {
+        "path": "/html/bbsp/staticroute/add.cgi",
+        "category": "WAN / LAN / Routing",
+        "purpose": "Add an IPv4 static route.",
+        "method": "POST",
+        "auth": "session cookie; x.X_HW_Token required for state-changing actions",
+        "observed_queries": [
+          "x=InternetGatewayDevice.Layer3Forwarding.Forwarding"
+        ],
+        "sources": [
+          "/html/bbsp/staticroute/staticroute.asp"
+        ],
+        "params_notes": "`x=InternetGatewayDevice.Layer3Forwarding.Forwarding`"
+      },
+      {
+        "path": "/html/bbsp/staticroute/del.cgi",
+        "category": "WAN / LAN / Routing",
+        "purpose": "Delete an IPv4 static route.",
+        "method": "POST",
+        "auth": "session cookie; x.X_HW_Token required for state-changing actions",
+        "observed_queries": [],
+        "sources": [
+          "/html/bbsp/staticroute/staticroute.asp"
+        ]
+      },
+      {
+        "path": "/html/bbsp/staticroute/set.cgi",
+        "category": "WAN / LAN / Routing",
+        "purpose": "Modify an IPv4 static route.",
+        "method": "POST",
+        "auth": "session cookie; x.X_HW_Token required for state-changing actions",
+        "observed_queries": [],
+        "sources": [
+          "/html/bbsp/staticroute/staticroute.asp"
+        ]
+      },
+      {
+        "path": "/html/bbsp/vlanctc/set.cgi",
+        "category": "WAN / LAN / Routing",
+        "purpose": "Configure LAN VLAN binding.",
+        "method": "POST",
+        "auth": "session cookie; x.X_HW_Token required for state-changing actions",
+        "observed_queries": [],
+        "sources": [
+          "/html/bbsp/vlanctc/vlanctc.asp"
+        ]
+      },
+      {
+        "path": "/html/bbsp/wan/add.cgi",
+        "category": "WAN / LAN / Routing",
+        "purpose": "Add WAN-related object (observed usage: add policy-route entry from WAN page).",
+        "method": "POST",
+        "auth": "session cookie; x.X_HW_Token required for state-changing actions",
+        "observed_queries": [
+          "x=InternetGatewayDevice.Layer3Forwarding.X_HW_policy_route&RequestFile=html/not_find_file.asp"
+        ],
+        "sources": [
+          "/html/bbsp/wan/wan.asp"
+        ],
+        "params_notes": "`x=InternetGatewayDevice.Layer3Forwarding.X_HW_policy_route&RequestFile=html/not_find_file.asp`"
+      },
+      {
+        "path": "/html/bbsp/wan/addcfg.cgi",
+        "category": "WAN / LAN / Routing",
+        "purpose": "Add a WAN connection using grouped multi-object parameters (WANConnectionDevice plus IP/PPP connection and optional IPv6/DS-Lite/6RD objects).",
+        "method": "POST",
+        "auth": "session cookie; x.X_HW_Token required for state-changing actions",
+        "observed_queries": [
+          "GROUP_a_x=InternetGatewayDevice.WANDevice.1.WANConnectionDevice&GROUP_a_y=GROUP_a_x.WANIPConnection"
+        ],
+        "sources": [
+          "/html/bbsp/wan/wan.asp"
+        ],
+        "params_notes": "`GROUP_a_x=<WANConnectionDevice path>&GROUP_a_y=GROUP_a_x.WANIPConnection|WANPPPConnection`, optional `j/k/m/n/r=...`, `RequestFile=html/bbsp/wan/confirmwancfginfo.html`, optional `cfgguide=1`"
+      },
+      {
+        "path": "/html/bbsp/wan/complex.cgi",
+        "category": "WAN / LAN / Routing",
+        "purpose": "Complex WAN connection operation spanning multiple WAN objects.",
+        "method": "POST",
+        "auth": "session cookie; x.X_HW_Token required for state-changing actions",
+        "observed_queries": [],
+        "sources": [
+          "/html/bbsp/wan/wan.asp"
+        ],
+        "params_notes": "`x/y/z/...` object paths and `RequestFile=html/bbsp/wan/wan.asp`"
+      },
+      {
+        "path": "/html/bbsp/wan/del.cgi",
+        "category": "WAN / LAN / Routing",
+        "purpose": "Delete a WAN connection / WAN policy-route object.",
+        "method": "POST",
+        "auth": "session cookie; x.X_HW_Token required for state-changing actions",
+        "observed_queries": [
+          "RequestFile=html/bbsp/wan/wan.asp",
+          "x=InternetGatewayDevice.Layer3Forwarding.X_HW_policy_route&RequestFile=html/not_find_file.asp"
+        ],
+        "sources": [
+          "/html/bbsp/wan/wan.asp"
+        ],
+        "params_notes": "`RequestFile=html/bbsp/wan/wan.asp`, or `x=InternetGatewayDevice.Layer3Forwarding.X_HW_policy_route&RequestFile=html/not_find_file.asp`"
+      },
+      {
+        "path": "/html/bbsp/wan/set.cgi",
+        "category": "WAN / LAN / Routing",
+        "purpose": "Modify a WAN connection (grouped properties, NAT, VLAN, IPv6, DNS, binding, etc.).",
+        "method": "POST",
+        "auth": "session cookie; x.X_HW_Token required for state-changing actions",
+        "observed_queries": [
+          "GROUP_a_y="
+        ],
+        "sources": [
+          "/html/bbsp/wan/wan.asp"
+        ],
+        "params_notes": "`x=<WAN path>`, `GROUP_a_y=<...>`; `RequestFile=html/bbsp/wan/confirmwancfginfo.html` or `html/bbsp/wan/wan.asp`"
+      },
+      {
+        "path": "/html/bbsp/wanacl/add.cgi",
+        "category": "WAN / LAN / Routing",
+        "purpose": "Add a WAN access control rule.",
+        "method": "POST",
+        "auth": "session cookie; x.X_HW_Token required for state-changing actions",
+        "observed_queries": [],
+        "sources": [
+          "/html/bbsp/wanacl/wanacl.asp"
+        ]
+      },
+      {
+        "path": "/html/bbsp/wanacl/del.cgi",
+        "category": "WAN / LAN / Routing",
+        "purpose": "Delete a WAN access control rule.",
+        "method": "POST",
+        "auth": "session cookie; x.X_HW_Token required for state-changing actions",
+        "observed_queries": [],
+        "sources": [
+          "/html/bbsp/wanacl/wanacl.asp"
+        ]
+      },
+      {
+        "path": "/html/bbsp/wanacl/set.cgi",
+        "category": "WAN / LAN / Routing",
+        "purpose": "Modify WAN access control configuration.",
+        "method": "POST",
+        "auth": "session cookie; x.X_HW_Token required for state-changing actions",
+        "observed_queries": [],
+        "sources": [
+          "/html/bbsp/wanacl/wanacl.asp"
+        ]
+      },
+      {
+        "path": "/html/bbsp/waninfo/staticroute.cgi",
+        "category": "WAN / LAN / Routing",
+        "purpose": "WAN information helper action for static route lookup / WAN selection.",
+        "method": "POST",
+        "auth": "session cookie; x.X_HW_Token required for state-changing actions",
+        "observed_queries": [
+          "WANNAME=wan"
+        ],
+        "sources": [
+          "/html/bbsp/waninfo/waninfo.asp"
+        ],
+        "params_notes": "`WANNAME=wan`"
+      },
+      {
+        "path": "/html/amp/network/set.cgi",
+        "category": "WLAN / WiFi / ONT / Optical",
+        "purpose": "Generic AMP network configuration submit shared by WLAN, WLAN schedule and WiFi coverage pages.",
+        "method": "POST",
+        "auth": "session cookie; x.X_HW_Token required for state-changing actions",
+        "observed_queries": [],
+        "sources": [
+          "/html/amp/wificovercfg/wifiCover.asp",
+          "/html/amp/wifische/WlanSchedule.asp",
+          "/html/amp/wlanbasic/WlanBasic.asp"
+        ]
+      },
+      {
+        "path": "/html/amp/ontauth/set.cgi",
+        "category": "WLAN / WiFi / ONT / Optical",
+        "purpose": "Configure ONT authentication / registration password or XGPON auth parameters.",
+        "method": "POST",
+        "auth": "session cookie; x.X_HW_Token required for state-changing actions",
+        "observed_queries": [],
+        "sources": [
+          "/html/amp/ontauth/passwordcommon.asp",
+          "/html/amp/ontauth/xgponauth_func.asp"
+        ],
+        "params_notes": "`x=InternetGatewayDevice.DeviceInfo`, optional `y=InternetGatewayDevice.X_HW_XgponDeviceInfo`"
+      },
+      {
+        "path": "/html/amp/opticinfo/set.cgi",
+        "category": "WLAN / WiFi / ONT / Optical",
+        "purpose": "Configure optical/CATV parameters.",
+        "method": "POST",
+        "auth": "session cookie; x.X_HW_Token required for state-changing actions",
+        "observed_queries": [
+          "x=InternetGatewayDevice.X_CATVConfiguration&RequestFile=html/amp/opticinfo/getOpticInfo.asp"
+        ],
+        "sources": [
+          "/html/amp/opticinfo/opticinfo.asp"
+        ],
+        "params_notes": "`x=InternetGatewayDevice.X_CATVConfiguration`"
+      },
+      {
+        "path": "/html/amp/wificovercfg/complex.cgi",
+        "category": "WLAN / WiFi / ONT / Optical",
+        "purpose": "Complex WiFi coverage management operation (multi-object add/update/delete).",
+        "method": "POST",
+        "auth": "session cookie; x.X_HW_Token required for state-changing actions",
+        "observed_queries": [],
+        "sources": [
+          "/html/amp/wificovercfg/wifiCover.asp"
+        ],
+        "params_notes": "`x=<AP>.WifiCover`"
+      },
+      {
+        "path": "/html/amp/wificovercfg/set.cgi",
+        "category": "WLAN / WiFi / ONT / Optical",
+        "purpose": "Modify WiFi coverage management settings.",
+        "method": "POST",
+        "auth": "session cookie; x.X_HW_Token required for state-changing actions",
+        "observed_queries": [],
+        "sources": [
+          "/html/amp/wificovercfg/wifiCover.asp"
+        ]
+      },
+      {
+        "path": "/html/amp/wifische/set.cgi",
+        "category": "WLAN / WiFi / ONT / Optical",
+        "purpose": "Configure automatic WiFi shutdown schedule.",
+        "method": "POST",
+        "auth": "session cookie; x.X_HW_Token required for state-changing actions",
+        "observed_queries": [
+          "x=InternetGatewayDevice.LANDevice.1.X_HW_WLANShutDownCtrl"
+        ],
+        "sources": [
+          "/html/amp/wifische/WlanSchedule.asp"
+        ],
+        "params_notes": "`x=InternetGatewayDevice.LANDevice.1.X_HW_WLANShutDownCtrl`"
+      },
+      {
+        "path": "/html/amp/wlanadv/set.cgi",
+        "category": "WLAN / WiFi / ONT / Optical",
+        "purpose": "Modify WLAN advanced radio/SSID settings.",
+        "method": "POST",
+        "auth": "session cookie; x.X_HW_Token required for state-changing actions",
+        "observed_queries": [
+          "x=InternetGatewayDevice.LANDevice.1.WLANConfiguration.1.X_HW_AdvanceConf",
+          "x=InternetGatewayDevice.LANDevice.1.WLANConfiguration.5.X_HW_AdvanceConf"
+        ],
+        "sources": [
+          "/html/amp/wlanadv/WlanAdvance.asp"
+        ],
+        "params_notes": "`x=...WLANConfiguration.1.X_HW_AdvanceConf`, `x=...WLANConfiguration.5.X_HW_AdvanceConf`, `x=InternetGatewayDevice.X_HW_DEBUG.AMP.WifiGlobleParam...` (observed variants)"
+      },
+      {
+        "path": "/html/amp/wlanbasic/WpsPBC.cgi",
+        "category": "WLAN / WiFi / ONT / Optical",
+        "purpose": "Trigger WPS PBC pairing on the selected radio band.",
+        "method": "POST",
+        "auth": "session cookie; x.X_HW_Token required for state-changing actions",
+        "observed_queries": [
+          "freq=2G",
+          "freq=5G"
+        ],
+        "sources": [
+          "/html/amp/wlanbasic/WlanBasic.asp"
+        ],
+        "params_notes": "`freq=2G` or `freq=5G`"
+      },
+      {
+        "path": "/html/amp/wlanbasic/add.cgi",
+        "category": "WLAN / WiFi / ONT / Optical",
+        "purpose": "Add a WLAN SSID/instance.",
+        "method": "POST",
+        "auth": "session cookie; x.X_HW_Token required for state-changing actions",
+        "observed_queries": [
+          "y=InternetGatewayDevice.LANDevice.1.WLANConfiguration"
+        ],
+        "sources": [
+          "/html/amp/wlanbasic/WlanBasic.asp"
+        ],
+        "params_notes": "`y=InternetGatewayDevice.LANDevice.1.WLANConfiguration` (+ `x.X_HW_Token`)"
+      },
+      {
+        "path": "/html/amp/wlanbasic/del.cgi",
+        "category": "WLAN / WiFi / ONT / Optical",
+        "purpose": "Delete a WLAN SSID/instance.",
+        "method": "POST",
+        "auth": "session cookie; x.X_HW_Token required for state-changing actions",
+        "observed_queries": [
+          "RequestFile=html/amp/wlanbasic/WlanBasic.asp"
+        ],
+        "sources": [
+          "/html/amp/wlanbasic/WlanBasic.asp"
+        ],
+        "params_notes": "`RequestFile=html/amp/wlanbasic/WlanBasic.asp`; instance path in POST body"
+      },
+      {
+        "path": "/html/amp/wlanbasic/set.cgi",
+        "category": "WLAN / WiFi / ONT / Optical",
+        "purpose": "Modify WLAN basic settings (SSID, encryption, radio, WPS, WEP keys, coverage-linked SSIDs).",
+        "method": "POST",
+        "auth": "session cookie; x.X_HW_Token required for state-changing actions",
+        "observed_queries": [
+          "w=InternetGatewayDevice.X_HW_DEBUG.AMP.WifiCoverSetWlanBasic&x=InternetGatewayDevice.LANDevice.1",
+          "w=InternetGatewayDevice.X_HW_DEBUG.AMP.WifiCoverSetWlanBasic&y=",
+          "x=InternetGatewayDevice.LANDevice.1",
+          "x=InternetGatewayDevice.LANDevice.1.WiFi.Radio.1",
+          "x=InternetGatewayDevice.LANDevice.1.WiFi.Radio.2"
+        ],
+        "sources": [
+          "/html/amp/wlanbasic/WlanBasic.asp",
+          "/html/amp/wlanbasic/simplewificfg.asp"
+        ],
+        "params_notes": "`x=InternetGatewayDevice.LANDevice.1`, `x=...WiFi.Radio.1/2`, `y=`, `z=`, `w=InternetGatewayDevice.X_HW_DEBUG.AMP.WifiCoverSetWlanBasic`; extra aliases `k`, `k1`.."
+      },
+      {
+        "path": "/html/amp/wlaninfo/staeventlog.cgi",
+        "category": "WLAN / WiFi / ONT / Optical",
+        "purpose": "Export/download WLAN station event log.",
+        "method": "POST",
+        "auth": "session cookie; x.X_HW_Token required for state-changing actions",
+        "observed_queries": [
+          "FileType=wifilog&RequestFile=html/amp/wlaninfo/wlaninfo.asp"
+        ],
+        "sources": [
+          "/html/amp/wlaninfo/wlaninfo.asp"
+        ],
+        "params_notes": "`FileType=wifilog&RequestFile=html/amp/wlaninfo/wlaninfo.asp`"
+      }
+    ],
+    "read_only_asp_data": [
+      {
+        "path": "/html/ssmp/common/CheckNormalPwd.asp",
+        "group": "Account / Security",
+        "purpose": "Check whether the current password is a normal/default password (empty body observed).",
+        "method": "GET (POST also accepted/used by some AJAX callers)",
+        "verified_status": 200,
+        "observed_size_bytes": 0,
+        "sources": [
+          "/html/ssmp/accoutcfg/ontmngt.asp"
+        ]
+      },
+      {
+        "path": "/Cusjs/frame.asp",
+        "group": "Bootstrap / UI state",
+        "purpose": "Dynamic JS frame bootstrapping (SSID index, WLAN click/state variables).",
+        "method": "GET (POST also accepted/used by some AJAX callers)",
+        "verified_status": 200,
+        "observed_size_bytes": 945,
+        "sources": [
+          "/index.asp",
+          "/mainpage.asp"
+        ]
+      },
+      {
+        "path": "/Cusjs/mainpagesrc.asp",
+        "group": "Bootstrap / UI state",
+        "purpose": "Homepage runtime JS: menu array, feature flags, user type, WAN/SSID quick-info variables.",
+        "method": "GET (POST also accepted/used by some AJAX callers)",
+        "verified_status": 200,
+        "observed_size_bytes": 16312,
+        "sources": [
+          "/CustomApp/mainpage.asp"
+        ]
+      },
+      {
+        "path": "/asp/getMenuArray.asp",
+        "group": "Bootstrap / UI state",
+        "purpose": "Returns the full navigation menu tree (80 entries / 69 menu pages) as a JS array.",
+        "method": "GET (POST also accepted/used by some AJAX callers)",
+        "verified_status": 200,
+        "observed_size_bytes": 10156,
+        "sources": [
+          "/index.asp",
+          "/mainpage.asp"
+        ]
+      },
+      {
+        "path": "/html/bbsp/common/managemode.asp",
+        "group": "Bootstrap / UI state",
+        "purpose": "Management mode / capability flags and mode-related data.",
+        "method": "GET (POST also accepted/used by some AJAX callers)",
+        "verified_status": 200,
+        "observed_size_bytes": 4815,
+        "sources": [
+          "/html/amp/ethinfo/ethinfo.asp",
+          "/html/bbsp/Dos/Dos.asp",
+          "/html/bbsp/acl/aclsmart.asp",
+          "/html/bbsp/ddns/ddns.asp",
+          "/html/bbsp/dhcp/dhcp.asp",
+          "/html/bbsp/dhcpservercfg/dhcp2.asp",
+          "/html/bbsp/dhcpstatic/dhcpstatic.asp",
+          "/html/bbsp/dhcpstaticaddr/dhcpstaticaddress.asp",
+          "/html/bbsp/dhcpv6info/dhcpv6info.asp",
+          "/html/bbsp/dmz/dmz.asp",
+          "/html/bbsp/dnsconfiguration/dnsconfigcommon.asp",
+          "/html/bbsp/dynamicroute/dynamicroute.asp",
+          "/html/bbsp/ipincoming/ipincoming.asp",
+          "/html/bbsp/ipv6defaultroute/defaultroute.asp",
+          "/html/bbsp/ipv6staticroute/ipv6staticroute.asp",
+          "/html/bbsp/lanaddress/lanaddress.asp",
+          "/html/bbsp/maintenance/diagnosecommon.asp",
+          "/html/bbsp/parentalctrl/parentalctrlurl.asp",
+          "/html/bbsp/portmapping/portmappingnew.asp",
+          "/html/bbsp/portmapping/portmappingold.asp",
+          "/html/bbsp/porttrigger/porttrigger.asp",
+          "/html/bbsp/qos/qosadvanced.asp",
+          "/html/bbsp/qos/qosbasic.asp",
+          "/html/bbsp/qossmart/qossmart.asp",
+          "/html/bbsp/qossmartstatistics/qossmartstatistics.asp",
+          "/html/bbsp/route/route.asp",
+          "/html/bbsp/routeinfo/routeinfo.asp",
+          "/html/bbsp/serviceroute/serviceroute.asp",
+          "/html/bbsp/staticroute/staticroute.asp",
+          "/html/bbsp/userdevinfo/userdevinfosmart.asp",
+          "/html/bbsp/vlanctc/vlanctc.asp",
+          "/html/bbsp/wan/wan.asp",
+          "/html/bbsp/wanacl/wanacl.asp",
+          "/html/bbsp/waninfo/waninfo.asp",
+          "/html/bbsp/wlanmacfilter/wlanmacfilter.asp",
+          "/html/ssmp/sntp/sntp.asp",
+          "/html/voip/voipinterface/sipvoipinterface.asp"
+        ]
+      },
+      {
+        "path": "/html/bbsp/common/userinfo.asp",
+        "group": "Bootstrap / UI state",
+        "purpose": "Current user type/role flags (`sysUserType`, `curUserType`).",
+        "method": "GET (POST also accepted/used by some AJAX callers)",
+        "verified_status": 200,
+        "observed_size_bytes": 123,
+        "sources": [
+          "/html/bbsp/acl/aclsmart.asp",
+          "/html/bbsp/dhcpv6info/dhcpv6info.asp",
+          "/html/bbsp/dnsconfiguration/dnsconfigcommon.asp",
+          "/html/bbsp/ipv6defaultroute/defaultroute.asp",
+          "/html/bbsp/ipv6staticroute/ipv6staticroute.asp",
+          "/html/bbsp/lanaddress/lanaddress.asp",
+          "/html/bbsp/maintenance/diagnosecommon.asp",
+          "/html/bbsp/parentalctrl/parentalctrltime.asp",
+          "/html/bbsp/parentalctrl/parentalctrlurl.asp",
+          "/html/bbsp/routeinfo/routeinfo.asp",
+          "/html/bbsp/vlanctc/vlanctc.asp",
+          "/html/bbsp/wanacl/wanacl.asp",
+          "/html/bbsp/waninfo/waninfo.asp"
+        ]
+      },
+      {
+        "path": "/html/amp/common/getSmartDiagnoseResult.asp",
+        "group": "Diagnostics",
+        "purpose": "Smart Diagnosis summary result function/data (WiFi security, optical power, PON mode/status, etc.).",
+        "method": "GET (POST also accepted/used by some AJAX callers)",
+        "verified_status": 200,
+        "observed_size_bytes": 880,
+        "sources": [
+          "/CustomApp/mainpage.asp",
+          "/html/ssmp/maintain/smartdiagnose.asp"
+        ]
+      },
+      {
+        "path": "/html/bbsp/common/EquipTestResult.asp",
+        "group": "Diagnostics",
+        "purpose": "Equipment self-test result data (standard maintenance page).",
+        "method": "GET (POST also accepted/used by some AJAX callers)",
+        "verified_status": 200,
+        "observed_size_bytes": 3566,
+        "sources": [
+          "/html/bbsp/maintenance/diagnosecommon.asp"
+        ]
+      },
+      {
+        "path": "/html/bbsp/common/EquipTestResultsmart.asp",
+        "group": "Diagnostics",
+        "purpose": "Equipment self-test result data (smart diagnosis page).",
+        "method": "GET (POST also accepted/used by some AJAX callers)",
+        "verified_status": 200,
+        "observed_size_bytes": 3566,
+        "sources": [
+          "/html/ssmp/maintain/smartdiagnose.asp"
+        ]
+      },
+      {
+        "path": "/html/bbsp/maintenance/GetPingDnsResult.asp",
+        "group": "Diagnostics",
+        "purpose": "Ping-by-domain diagnostic result data.",
+        "method": "GET (POST also accepted/used by some AJAX callers)",
+        "verified_status": 200,
+        "observed_size_bytes": 133,
+        "sources": [
+          "/html/bbsp/maintenance/diagnosecommon.asp"
+        ]
+      },
+      {
+        "path": "/html/bbsp/maintenance/GetPingResult.asp",
+        "group": "Diagnostics",
+        "purpose": "Ping diagnostic result data.",
+        "method": "GET (POST also accepted/used by some AJAX callers)",
+        "verified_status": 200,
+        "observed_size_bytes": 30,
+        "sources": [
+          "/html/bbsp/maintenance/diagnosecommon.asp"
+        ]
+      },
+      {
+        "path": "/html/bbsp/maintenance/GetRouteResult.asp",
+        "group": "Diagnostics",
+        "purpose": "Traceroute diagnostic result data.",
+        "method": "GET (POST also accepted/used by some AJAX callers)",
+        "verified_status": 200,
+        "observed_size_bytes": 34,
+        "sources": [
+          "/html/bbsp/maintenance/diagnosecommon.asp"
+        ]
+      },
+      {
+        "path": "/html/bbsp/maintenance/getEquipTestResult.asp",
+        "group": "Diagnostics",
+        "purpose": "Standard equipment self-test / diagnostic result data.",
+        "method": "GET (POST also accepted/used by some AJAX callers)",
+        "verified_status": 200,
+        "observed_size_bytes": 3394,
+        "sources": [
+          "/html/bbsp/maintenance/diagnosecommon.asp"
+        ]
+      },
+      {
+        "path": "/html/bbsp/maintenance/getEquipTestResultsmart.asp",
+        "group": "Diagnostics",
+        "purpose": "Smart-diagnosis equipment self-test result data.",
+        "method": "GET (POST also accepted/used by some AJAX callers)",
+        "verified_status": 200,
+        "observed_size_bytes": 3394,
+        "sources": [
+          "/html/ssmp/maintain/smartdiagnose.asp"
+        ]
+      },
+      {
+        "path": "/html/ssmp/common/getCollectProgress.asp",
+        "group": "Diagnostics",
+        "purpose": "Fault-collection progress percentage (0-100).",
+        "method": "GET (POST also accepted/used by some AJAX callers)",
+        "verified_status": 200,
+        "observed_size_bytes": 1,
+        "sources": [
+          "/html/ssmp/collect/collectInfo.asp"
+        ]
+      },
+      {
+        "path": "/html/ssmp/common/getCollectStatus.asp",
+        "group": "Diagnostics",
+        "purpose": "Fault-collection running status (e.g. `0` idle / active).",
+        "method": "GET (POST also accepted/used by some AJAX callers)",
+        "verified_status": 200,
+        "observed_size_bytes": 1,
+        "sources": [
+          "/html/ssmp/collect/collectInfo.asp"
+        ]
+      },
+      {
+        "path": "/html/ssmp/maintain/getSdDevTestStatus.asp",
+        "group": "Diagnostics",
+        "purpose": "SD/storage or STB-related diagnostic test status (`none` observed).",
+        "method": "GET (POST also accepted/used by some AJAX callers)",
+        "verified_status": 200,
+        "observed_size_bytes": 4,
+        "sources": [
+          "/html/ssmp/maintain/smartdiagnose.asp"
+        ]
+      },
+      {
+        "path": "/html/ssmp/common/StartFileLoad.asp",
+        "group": "File / Export helper",
+        "purpose": "Notify the ONT that a file export/download is starting, before calling a download CGI.",
+        "method": "GET (POST also accepted/used by some AJAX callers)",
+        "verified_status": 200,
+        "observed_size_bytes": 2,
+        "sources": [
+          "/html/ssmp/accoutcfg/accountadmin.asp",
+          "/html/ssmp/cfgfile/cfgfile.asp",
+          "/html/ssmp/collect/collectInfo.asp",
+          "/html/ssmp/debuglog/debuglogview.asp",
+          "/html/ssmp/fireware/firmware.asp",
+          "/html/ssmp/tr069/tr069.asp",
+          "/html/ssmp/userlog/logview.asp",
+          "/resource/common/util.js"
+        ]
+      },
+      {
+        "path": "/html/bbsp/common/portfwdprohibit.asp",
+        "group": "Forwarding / NAT",
+        "purpose": "Forbidden/restricted port ranges used by port mapping and port trigger.",
+        "method": "GET (POST also accepted/used by some AJAX callers)",
+        "verified_status": 200,
+        "observed_size_bytes": 3690,
+        "sources": [
+          "/html/bbsp/portmapping/portmappingnew.asp",
+          "/html/bbsp/porttrigger/porttrigger.asp"
+        ]
+      },
+      {
+        "path": "/html/bbsp/common/GetLanUserDevInfo.asp",
+        "group": "LAN / Clients",
+        "purpose": "LAN user-device inventory: IP, MAC, port, interface, hostname and lease details.",
+        "method": "GET (POST also accepted/used by some AJAX callers)",
+        "verified_status": 200,
+        "observed_size_bytes": 3724,
+        "sources": [
+          "/CustomApp/mainpage.asp",
+          "/html/bbsp/common/lanuserinfo.asp"
+        ]
+      },
+      {
+        "path": "/html/bbsp/common/GetLanUserDhcpInfo.asp",
+        "group": "LAN / Clients",
+        "purpose": "LAN DHCP client/lease information.",
+        "method": "GET (POST also accepted/used by some AJAX callers)",
+        "verified_status": 200,
+        "observed_size_bytes": 2923,
+        "sources": [
+          "/html/bbsp/common/lanuserinfo.asp"
+        ]
+      },
+      {
+        "path": "/html/bbsp/common/dhcpinfo.asp",
+        "group": "LAN / Clients",
+        "purpose": "DHCP configuration and lease helper/model data.",
+        "method": "GET (POST also accepted/used by some AJAX callers)",
+        "verified_status": 200,
+        "observed_size_bytes": 864,
+        "sources": [
+          "/html/bbsp/dhcpservercfg/dhcp2.asp"
+        ]
+      },
+      {
+        "path": "/html/bbsp/common/dnshostslist.asp",
+        "group": "LAN / Clients",
+        "purpose": "Static DNS host entries list.",
+        "method": "GET (POST also accepted/used by some AJAX callers)",
+        "verified_status": 200,
+        "observed_size_bytes": 444,
+        "sources": [
+          "/html/bbsp/dnsconfiguration/dnsconfigcommon.asp"
+        ]
+      },
+      {
+        "path": "/html/bbsp/common/lanmodelist.asp",
+        "group": "LAN / Clients",
+        "purpose": "LAN Layer-3 mode/interface enablement list.",
+        "method": "GET (POST also accepted/used by some AJAX callers)",
+        "verified_status": 200,
+        "observed_size_bytes": 722,
+        "sources": [
+          "/html/bbsp/dhcpv6info/dhcpv6info.asp",
+          "/html/bbsp/dnsconfiguration/dnsconfigcommon.asp",
+          "/html/bbsp/ipv6defaultroute/defaultroute.asp",
+          "/html/bbsp/ipv6staticroute/ipv6staticroute.asp",
+          "/html/bbsp/lanaddress/lanaddress.asp",
+          "/html/bbsp/vlanctc/vlanctc.asp",
+          "/html/bbsp/wan/wan.asp",
+          "/html/bbsp/wanacl/wanacl.asp"
+        ]
+      },
+      {
+        "path": "/html/bbsp/common/lanuserinfo.asp",
+        "group": "LAN / Clients",
+        "purpose": "Loader library with Ajax helpers for LAN device and DHCP info.",
+        "method": "GET (POST also accepted/used by some AJAX callers)",
+        "verified_status": 200,
+        "observed_size_bytes": 1778,
+        "sources": [
+          "/CustomApp/mainpage.asp",
+          "/html/amp/ethinfo/ethinfo.asp",
+          "/html/bbsp/dmz/dmz.asp",
+          "/html/bbsp/ipincoming/ipincoming.asp",
+          "/html/bbsp/parentalctrl/parentalctrlmac.asp",
+          "/html/bbsp/portmapping/portmappingnew.asp",
+          "/html/bbsp/portmapping/portmappingold.asp",
+          "/html/bbsp/userdevinfo/userdevinfosmart.asp"
+        ]
+      },
+      {
+        "path": "/html/bbsp/common/topoinfo.asp",
+        "group": "LAN / Clients",
+        "purpose": "Topology data: Ethernet port count, SSID count, service/topology flags.",
+        "method": "GET (POST also accepted/used by some AJAX callers)",
+        "verified_status": 200,
+        "observed_size_bytes": 3378,
+        "sources": [
+          "/html/bbsp/dhcpv6info/dhcpv6info.asp",
+          "/html/bbsp/dnsconfiguration/dnsconfigcommon.asp",
+          "/html/bbsp/ipv6defaultroute/defaultroute.asp",
+          "/html/bbsp/ipv6staticroute/ipv6staticroute.asp",
+          "/html/bbsp/lanaddress/lanaddress.asp",
+          "/html/bbsp/maintenance/diagnosecommon.asp",
+          "/html/bbsp/qos/qosadvanced.asp",
+          "/html/bbsp/qos/qosbasic.asp",
+          "/html/bbsp/remotepktmirror/remotepktmirror.asp",
+          "/html/bbsp/routeinfo/routeinfo.asp",
+          "/html/bbsp/vlanctc/vlanctc.asp",
+          "/html/bbsp/wanacl/wanacl.asp",
+          "/html/bbsp/wlanmacfilter/wlanmacfilter.asp"
+        ]
+      },
+      {
+        "path": "/html/amp/ontauth/ontOnlineStatus.asp",
+        "group": "ONT / Optical",
+        "purpose": "ONT authentication online status (returns `1` when online in observed response).",
+        "method": "GET (POST also accepted/used by some AJAX callers)",
+        "verified_status": 200,
+        "observed_size_bytes": 4,
+        "sources": [
+          "/html/amp/ontauth/passwordcommon.asp"
+        ]
+      },
+      {
+        "path": "/html/amp/ontauth/xgponauth_func.asp",
+        "group": "ONT / Optical",
+        "purpose": "XGPON/ONT authentication data structures and helper functions.",
+        "method": "GET (POST also accepted/used by some AJAX callers)",
+        "verified_status": 200,
+        "observed_size_bytes": 2317,
+        "sources": [
+          "/html/amp/ontauth/passwordcommon.asp"
+        ]
+      },
+      {
+        "path": "/html/bbsp/common/parentalctrlinfo.asp",
+        "group": "Parental Control",
+        "purpose": "Parental-control model data: templates, MAC/hostname bindings, time/URL rules, statistics.",
+        "method": "GET (POST also accepted/used by some AJAX callers)",
+        "verified_status": 200,
+        "observed_size_bytes": 6386,
+        "sources": [
+          "/html/bbsp/parentalctrl/parentalctrlStat.asp",
+          "/html/bbsp/parentalctrl/parentalctrlmac.asp",
+          "/html/bbsp/parentalctrl/parentalctrltemplate.asp",
+          "/html/bbsp/parentalctrl/parentalctrltemplatename.asp",
+          "/html/bbsp/parentalctrl/parentalctrltime.asp",
+          "/html/bbsp/parentalctrl/parentalctrlurl.asp",
+          "/html/bbsp/parentalctrl/urlList.asp"
+        ]
+      },
+      {
+        "path": "/html/bbsp/parentalctrl/GetParentalctrlStatResult.asp",
+        "group": "Parental Control",
+        "purpose": "Parental-control blocking statistics result.",
+        "method": "GET (POST also accepted/used by some AJAX callers)",
+        "verified_status": 200,
+        "observed_size_bytes": 804,
+        "sources": [
+          "/html/bbsp/parentalctrl/parentalctrlStat.asp"
+        ]
+      },
+      {
+        "path": "/html/bbsp/common/qosinfoe8c.asp",
+        "group": "QoS",
+        "purpose": "QoS baseline configuration and rule model data.",
+        "method": "GET (POST also accepted/used by some AJAX callers)",
+        "verified_status": 200,
+        "observed_size_bytes": 6635,
+        "sources": [
+          "/html/bbsp/qos/qosadvanced.asp",
+          "/html/bbsp/qos/qosbasic.asp"
+        ]
+      },
+      {
+        "path": "/html/bbsp/qossmartstatistics/GetQosStatisticsResult.asp",
+        "group": "QoS",
+        "purpose": "Intelligent-channel / smart QoS statistics result.",
+        "method": "GET (POST also accepted/used by some AJAX callers)",
+        "verified_status": 200,
+        "observed_size_bytes": 1552,
+        "sources": [
+          "/html/bbsp/qossmartstatistics/qossmartstatistics.asp"
+        ]
+      },
+      {
+        "path": "/html/bbsp/common/ipv6staticroute.asp",
+        "group": "Routing",
+        "purpose": "IPv6 static route list.",
+        "method": "GET (POST also accepted/used by some AJAX callers)",
+        "verified_status": 200,
+        "observed_size_bytes": 982,
+        "sources": [
+          "/html/bbsp/ipv6defaultroute/defaultroute.asp",
+          "/html/bbsp/ipv6staticroute/ipv6staticroute.asp"
+        ]
+      },
+      {
+        "path": "/html/ssmp/common/GetRandToken.asp",
+        "group": "Security / Diagnostics",
+        "purpose": "Issue a fresh random token for smart-diagnosis/security actions.",
+        "method": "GET (POST also accepted/used by some AJAX callers)",
+        "verified_status": 200,
+        "observed_size_bytes": 35,
+        "sources": [
+          "/html/ssmp/maintain/smartdiagnose.asp"
+        ]
+      },
+      {
+        "path": "/html/bbsp/userdevinfo/getmacfilterinfo.asp",
+        "group": "Security / Filters",
+        "purpose": "MAC filter entries used by the connected-device page.",
+        "method": "GET (POST also accepted/used by some AJAX callers)",
+        "verified_status": 200,
+        "observed_size_bytes": 218,
+        "sources": [
+          "/html/bbsp/userdevinfo/userdevinfosmart.asp"
+        ]
+      },
+      {
+        "path": "/html/bbsp/userdevinfo/getwlanmacfilterinfo.asp",
+        "group": "Security / Filters",
+        "purpose": "WLAN MAC filter entries used by the connected-device page.",
+        "method": "GET (POST also accepted/used by some AJAX callers)",
+        "verified_status": 200,
+        "observed_size_bytes": 1564,
+        "sources": [
+          "/html/bbsp/userdevinfo/userdevinfosmart.asp"
+        ]
+      },
+      {
+        "path": "/html/ssmp/common/refreshTime.asp",
+        "group": "Session",
+        "purpose": "Session heartbeat/keepalive; returns `1` while the session is valid (login redirect otherwise).",
+        "method": "GET (POST also accepted/used by some AJAX callers)",
+        "verified_status": 200,
+        "observed_size_bytes": 3,
+        "sources": [
+          "/refresh.asp"
+        ]
+      },
+      {
+        "path": "/html/ssmp/common/getCurrentUsbDir.asp",
+        "group": "Storage / DLNA / Samba",
+        "purpose": "Current USB directory for DLNA/Samba file-path chooser.",
+        "method": "GET (POST also accepted/used by some AJAX callers)",
+        "verified_status": 200,
+        "observed_size_bytes": 3,
+        "sources": [
+          "/html/ssmp/smblist/smb_choosedir_list.asp"
+        ]
+      },
+      {
+        "path": "/html/bbsp/common/time.asp",
+        "group": "System / Time",
+        "purpose": "Time-formatting helpers, time zone/NTP and current-time data.",
+        "method": "GET (POST also accepted/used by some AJAX callers)",
+        "verified_status": 200,
+        "observed_size_bytes": 11955,
+        "sources": [
+          "/html/bbsp/parentalctrl/parentalctrltemplate.asp",
+          "/html/bbsp/parentalctrl/parentalctrltemplatename.asp"
+        ]
+      },
+      {
+        "path": "/html/get_swm_status.asp",
+        "group": "System / Upgrade",
+        "purpose": "Software/module status flag (observed response `\"0;\"`).",
+        "method": "GET (POST also accepted/used by some AJAX callers)",
+        "verified_status": 200,
+        "observed_size_bytes": 9,
+        "sources": [
+          "/html/ssmp/cfgfile/cfgfile.asp",
+          "/html/ssmp/fireware/firmware.asp"
+        ]
+      },
+      {
+        "path": "/html/ssmp/common/GetDeviceState.asp",
+        "group": "System Status",
+        "purpose": "Device/status token response (`HW_WEB_GetDeviceStatus,0,0xffffffff,2,0` observed).",
+        "method": "GET (POST also accepted/used by some AJAX callers)",
+        "verified_status": 200,
+        "observed_size_bytes": 49,
+        "sources": [
+          "/html/ssmp/bss/bssinfo.asp",
+          "/html/ssmp/bss/guidebssinfo.asp"
+        ]
+      },
+      {
+        "path": "/html/ssmp/common/GetVoipTestResult.asp",
+        "group": "VoIP",
+        "purpose": "VoIP test result list.",
+        "method": "GET (POST also accepted/used by some AJAX callers)",
+        "verified_status": 200,
+        "observed_size_bytes": 99,
+        "sources": [
+          "/html/ssmp/maintain/smartdiagnose.asp"
+        ]
+      },
+      {
+        "path": "/html/ssmp/common/GetVoipTestState.asp",
+        "group": "VoIP",
+        "purpose": "VoIP test state (`None` observed).",
+        "method": "GET (POST also accepted/used by some AJAX callers)",
+        "verified_status": 200,
+        "observed_size_bytes": 12,
+        "sources": [
+          "/html/ssmp/maintain/smartdiagnose.asp"
+        ]
+      },
+      {
+        "path": "/html/voip/status/getVoipLine.asp",
+        "group": "VoIP",
+        "purpose": "VoIP line registration/port status list.",
+        "method": "GET (POST also accepted/used by some AJAX callers)",
+        "verified_status": 200,
+        "observed_size_bytes": 561,
+        "sources": [
+          "/CustomApp/mainpage.asp"
+        ]
+      },
+      {
+        "path": "/html/bbsp/common/getwanlist.asp",
+        "group": "WAN",
+        "purpose": "WAN connection list/status data (IP and PPP WAN arrays, connection state).",
+        "method": "GET (POST also accepted/used by some AJAX callers)",
+        "verified_status": 200,
+        "observed_size_bytes": 2806,
+        "sources": [
+          "/CustomApp/mainpage.asp",
+          "/html/bbsp/wan/wan.asp",
+          "/html/ssmp/maintain/smartdiagnose.asp"
+        ]
+      },
+      {
+        "path": "/html/bbsp/common/ontstate.asp",
+        "group": "WAN",
+        "purpose": "ONT/WAN connection state and WAN connect/disconnect control metadata.",
+        "method": "GET (POST also accepted/used by some AJAX callers)",
+        "verified_status": 200,
+        "observed_size_bytes": 2784,
+        "sources": [
+          "/html/bbsp/wan/wan.asp",
+          "/html/bbsp/waninfo/waninfo.asp"
+        ]
+      },
+      {
+        "path": "/html/bbsp/common/wan_check.asp",
+        "group": "WAN",
+        "purpose": "Large generated JS library with WAN validation rules and WAN/page data.",
+        "method": "GET (POST also accepted/used by some AJAX callers)",
+        "verified_status": 200,
+        "observed_size_bytes": 32659,
+        "sources": [
+          "/html/bbsp/dhcpstaticaddr/dhcpstaticaddress.asp",
+          "/html/bbsp/dnsconfiguration/dnsconfigcommon.asp",
+          "/html/bbsp/dynamicroute/dynamicroute.asp",
+          "/html/bbsp/ipv6defaultroute/defaultroute.asp",
+          "/html/bbsp/ipv6staticroute/ipv6staticroute.asp",
+          "/html/bbsp/lanaddress/lanaddress.asp",
+          "/html/bbsp/maintenance/diagnosecommon.asp",
+          "/html/bbsp/parentalctrl/parentalctrlurl.asp",
+          "/html/bbsp/qos/qosadvanced.asp",
+          "/html/bbsp/qossmart/qossmart.asp",
+          "/html/bbsp/routeinfo/routeinfo.asp",
+          "/html/bbsp/staticroute/staticroute.asp",
+          "/html/bbsp/vlanctc/vlanctc.asp",
+          "/html/bbsp/wan/wan.asp",
+          "/html/bbsp/wanacl/wanacl.asp"
+        ]
+      },
+      {
+        "path": "/html/bbsp/common/wan_control.asp",
+        "group": "WAN",
+        "purpose": "Large generated JS library with WAN editing/control logic and WAN model data.",
+        "method": "GET (POST also accepted/used by some AJAX callers)",
+        "verified_status": 200,
+        "observed_size_bytes": 62982,
+        "sources": [
+          "/html/bbsp/dynamicroute/dynamicroute.asp",
+          "/html/bbsp/qos/qosadvanced.asp",
+          "/html/bbsp/wan/wan.asp",
+          "/html/bbsp/waninfo/waninfo.asp"
+        ]
+      },
+      {
+        "path": "/html/bbsp/common/wan_list.asp",
+        "group": "WAN",
+        "purpose": "WAN connection and policy-route list data with constructors.",
+        "method": "GET (POST also accepted/used by some AJAX callers)",
+        "verified_status": 200,
+        "observed_size_bytes": 30333,
+        "sources": [
+          "/CustomApp/mainpage.asp",
+          "/html/bbsp/ddns/ddns.asp",
+          "/html/bbsp/dhcp/dhcp.asp",
+          "/html/bbsp/dhcpstatic/dhcpstatic.asp",
+          "/html/bbsp/dhcpstaticaddr/dhcpstaticaddress.asp",
+          "/html/bbsp/dhcpv6info/dhcpv6info.asp",
+          "/html/bbsp/dmz/dmz.asp",
+          "/html/bbsp/dnsconfiguration/dnsconfigcommon.asp",
+          "/html/bbsp/dynamicroute/dynamicroute.asp",
+          "/html/bbsp/ipv6defaultroute/defaultroute.asp",
+          "/html/bbsp/ipv6staticroute/ipv6staticroute.asp",
+          "/html/bbsp/lanaddress/lanaddress.asp",
+          "/html/bbsp/maintenance/diagnosecommon.asp",
+          "/html/bbsp/portmapping/portmappingnew.asp",
+          "/html/bbsp/portmapping/portmappingold.asp",
+          "/html/bbsp/porttrigger/porttrigger.asp",
+          "/html/bbsp/qos/qosadvanced.asp",
+          "/html/bbsp/route/route.asp",
+          "/html/bbsp/routeinfo/routeinfo.asp",
+          "/html/bbsp/serviceroute/serviceroute.asp",
+          "/html/bbsp/staticroute/staticroute.asp",
+          "/html/bbsp/vlanctc/vlanctc.asp",
+          "/html/bbsp/wan/wan.asp",
+          "/html/bbsp/wanacl/wanacl.asp",
+          "/html/bbsp/waninfo/waninfo.asp",
+          "/html/ssmp/maintain/smartdiagnose.asp",
+          "/html/ssmp/smartontinfo/smatontinfo.asp",
+          "/html/ssmp/sntp/sntp.asp",
+          "/html/voip/voipinterface/h248voipinterface.asp",
+          "/html/voip/voipinterface/sipvoipinterface.asp"
+        ]
+      },
+      {
+        "path": "/html/bbsp/common/wan_list_info.asp",
+        "group": "WAN",
+        "purpose": "WAN/service feature flags, configuration modes and WAN information lists.",
+        "method": "GET (POST also accepted/used by some AJAX callers)",
+        "verified_status": 200,
+        "observed_size_bytes": 25392,
+        "sources": [
+          "/CustomApp/mainpage.asp",
+          "/html/bbsp/ddns/ddns.asp",
+          "/html/bbsp/dhcp/dhcp.asp",
+          "/html/bbsp/dhcpstatic/dhcpstatic.asp",
+          "/html/bbsp/dhcpstaticaddr/dhcpstaticaddress.asp",
+          "/html/bbsp/dhcpv6info/dhcpv6info.asp",
+          "/html/bbsp/dmz/dmz.asp",
+          "/html/bbsp/dnsconfiguration/dnsconfigcommon.asp",
+          "/html/bbsp/dynamicroute/dynamicroute.asp",
+          "/html/bbsp/ipv6defaultroute/defaultroute.asp",
+          "/html/bbsp/ipv6staticroute/ipv6staticroute.asp",
+          "/html/bbsp/lanaddress/lanaddress.asp",
+          "/html/bbsp/maintenance/diagnosecommon.asp",
+          "/html/bbsp/portmapping/portmappingnew.asp",
+          "/html/bbsp/portmapping/portmappingold.asp",
+          "/html/bbsp/porttrigger/porttrigger.asp",
+          "/html/bbsp/qos/qosadvanced.asp",
+          "/html/bbsp/route/route.asp",
+          "/html/bbsp/routeinfo/routeinfo.asp",
+          "/html/bbsp/serviceroute/serviceroute.asp",
+          "/html/bbsp/staticroute/staticroute.asp",
+          "/html/bbsp/vlanctc/vlanctc.asp",
+          "/html/bbsp/wan/wan.asp",
+          "/html/bbsp/wanacl/wanacl.asp",
+          "/html/bbsp/waninfo/waninfo.asp",
+          "/html/ssmp/maintain/smartdiagnose.asp",
+          "/html/ssmp/smartontinfo/smatontinfo.asp",
+          "/html/ssmp/sntp/sntp.asp",
+          "/html/voip/voipinterface/h248voipinterface.asp",
+          "/html/voip/voipinterface/sipvoipinterface.asp"
+        ]
+      },
+      {
+        "path": "/html/bbsp/common/wan_pageparse.asp",
+        "group": "WAN",
+        "purpose": "WAN-page language/feature flag data.",
+        "method": "GET (POST also accepted/used by some AJAX callers)",
+        "verified_status": 200,
+        "observed_size_bytes": 5759,
+        "sources": [
+          "/html/bbsp/wan/wan.asp"
+        ]
+      },
+      {
+        "path": "/html/bbsp/common/wanaccesslist.asp",
+        "group": "WAN",
+        "purpose": "WAN access-control list data.",
+        "method": "GET (POST also accepted/used by some AJAX callers)",
+        "verified_status": 200,
+        "observed_size_bytes": 525,
+        "sources": [
+          "/html/bbsp/wanacl/wanacl.asp"
+        ]
+      },
+      {
+        "path": "/html/bbsp/common/wanaddressacquire.asp",
+        "group": "WAN",
+        "purpose": "WAN IP address acquisition/status entries.",
+        "method": "GET (POST also accepted/used by some AJAX callers)",
+        "verified_status": 200,
+        "observed_size_bytes": 3939,
+        "sources": [
+          "/html/bbsp/lanaddress/lanaddress.asp",
+          "/html/bbsp/wan/wan.asp",
+          "/html/bbsp/waninfo/waninfo.asp",
+          "/html/ssmp/smartontinfo/smatontinfo.asp"
+        ]
+      },
+      {
+        "path": "/html/bbsp/common/wandns.asp",
+        "group": "WAN",
+        "purpose": "WAN DNS server information.",
+        "method": "GET (POST also accepted/used by some AJAX callers)",
+        "verified_status": 200,
+        "observed_size_bytes": 830,
+        "sources": [
+          "/html/bbsp/wan/wan.asp"
+        ]
+      },
+      {
+        "path": "/html/bbsp/common/wanipv6state.asp",
+        "group": "WAN",
+        "purpose": "WAN IPv6 address/prefix/state information.",
+        "method": "GET (POST also accepted/used by some AJAX callers)",
+        "verified_status": 200,
+        "observed_size_bytes": 2771,
+        "sources": [
+          "/html/bbsp/waninfo/waninfo.asp",
+          "/html/ssmp/maintain/smartdiagnose.asp",
+          "/html/ssmp/smartontinfo/smatontinfo.asp"
+        ]
+      },
+      {
+        "path": "/html/amp/common/WlanChannel.asp",
+        "group": "WLAN",
+        "purpose": "WLAN channel data/placeholder used by WLAN configuration pages (2-byte response observed).",
+        "method": "GET (POST also accepted/used by some AJAX callers)",
+        "verified_status": 200,
+        "observed_size_bytes": 2,
+        "sources": [
+          "/html/amp/common/wlan_list.asp",
+          "/html/amp/wlanadv/WlanAdvance.asp"
+        ]
+      },
+      {
+        "path": "/html/amp/common/wlan_extended.asp",
+        "group": "WLAN",
+        "purpose": "Extended WLAN configuration structures/data (SSID, radio, encryption fields).",
+        "method": "GET (POST also accepted/used by some AJAX callers)",
+        "verified_status": 200,
+        "observed_size_bytes": 8824,
+        "sources": [
+          "/html/amp/wlanbasic/simplewificfg.asp"
+        ]
+      },
+      {
+        "path": "/html/amp/common/wlan_list.asp",
+        "group": "WLAN",
+        "purpose": "WLAN SSID list and topology/configuration data.",
+        "method": "GET (POST also accepted/used by some AJAX callers)",
+        "verified_status": 200,
+        "observed_size_bytes": 25046,
+        "sources": [
+          "/html/amp/wificovercfg/wifiCover.asp",
+          "/html/amp/wificoverinfo/apNeighborList.asp",
+          "/html/amp/wificoverinfo/apssidStat.asp",
+          "/html/amp/wificoverinfo/apssidStation.asp",
+          "/html/amp/wificoverinfo/wlancoverinfo.asp",
+          "/html/amp/wlanadv/WlanAdvance.asp",
+          "/html/amp/wlanbasic/WlanBasic.asp",
+          "/html/amp/wlanbasic/simplewificfg.asp",
+          "/html/amp/wlaninfo/wlaninfo.asp",
+          "/html/bbsp/acl/aclsmart.asp",
+          "/html/bbsp/remotepktmirror/remotepktmirror.asp",
+          "/html/bbsp/userdevinfo/userdevinfosmart.asp",
+          "/html/bbsp/vlanctc/vlanctc.asp",
+          "/html/bbsp/wan/wan.asp",
+          "/html/bbsp/wlanmacfilter/wlanmacfilter.asp"
+        ]
+      },
+      {
+        "path": "/html/amp/wlanbasic/WlanWpsPin.asp",
+        "group": "WLAN",
+        "purpose": "WLAN WPS PIN data/placeholder (2-byte response observed).",
+        "method": "GET (POST also accepted/used by some AJAX callers)",
+        "verified_status": 200,
+        "observed_size_bytes": 2,
+        "sources": [
+          "/html/amp/wlanbasic/WlanBasic.asp"
+        ]
+      },
+      {
+        "path": "/html/amp/wlaninfo/getassociateddeviceinfo.asp",
+        "group": "WLAN",
+        "purpose": "List of Wi-Fi clients associated with the ONT.",
+        "method": "GET (POST also accepted/used by some AJAX callers)",
+        "verified_status": 200,
+        "observed_size_bytes": 1342,
+        "sources": [
+          "/html/amp/wlaninfo/wlaninfo.asp"
+        ]
+      },
+      {
+        "path": "/html/amp/wlaninfo/getneighbourAPinfo.asp",
+        "group": "WLAN",
+        "purpose": "Neighbouring AP scan information.",
+        "method": "GET (POST also accepted/used by some AJAX callers)",
+        "verified_status": 200,
+        "observed_size_bytes": 704,
+        "sources": [
+          "/html/amp/wlaninfo/wlaninfo.asp"
+        ]
+      },
+      {
+        "path": "/html/amp/wlaninfo/getradar.asp",
+        "group": "WLAN",
+        "purpose": "WLAN radar/DFS status data (empty/blank observed).",
+        "method": "GET (POST also accepted/used by some AJAX callers)",
+        "verified_status": 200,
+        "observed_size_bytes": 5,
+        "sources": [
+          "/html/amp/wlaninfo/wlaninfo.asp"
+        ]
+      }
+    ]
+  },
+  "menu": [
+    {
+      "name": "Home Page",
+      "url": "/CustomApp/mainpage.asp"
+    },
+    {
+      "name": "One-ClickÂ Diagnosis",
+      "url": "/html/ssmp/maintain/smartdiagnose.asp"
+    },
+    {
+      "name": "System Info",
+      "url": "/html/ssmp/deviceinfo/deviceinfo.asp"
+    },
+    {
+      "name": "Device Information",
+      "url": "/html/ssmp/deviceinfo/deviceinfo.asp"
+    },
+    {
+      "name": "WAN Information",
+      "url": "/html/bbsp/waninfo/waninfo.asp"
+    },
+    {
+      "name": "Optical Information",
+      "url": "/html/amp/opticinfo/opticinfo.asp"
+    },
+    {
+      "name": "Service Provisioning Status",
+      "url": "/html/ssmp/bss/bssinfo.asp"
+    },
+    {
+      "name": "VoIP Information",
+      "url": "/html/voip/status/voipmaintain.asp"
+    },
+    {
+      "name": "Eth Port Information",
+      "url": "/html/amp/ethinfo/ethinfo.asp"
+    },
+    {
+      "name": "WLAN Information",
+      "url": "/html/amp/wlaninfo/wlaninfo.asp"
+    },
+    {
+      "name": "Smart WiFi Coverage",
+      "url": "/html/amp/wificoverinfo/wlancoverinfo.asp"
+    },
+    {
+      "name": "Advanced Configuration",
+      "url": "/html/bbsp/wan/wan.asp"
+    },
+    {
+      "name": "WAN Configuration",
+      "url": "/html/bbsp/wan/wan.asp"
+    },
+    {
+      "name": "LAN Configuration",
+      "url": "/html/bbsp/layer3/layer3.asp"
+    },
+    {
+      "name": "Layer 2/3 Port Configuration",
+      "url": "/html/bbsp/layer3/layer3.asp"
+    },
+    {
+      "name": "LAN Host Configuration",
+      "url": "/html/bbsp/dhcp/dhcp.asp"
+    },
+    {
+      "name": "DHCP Server Configuration",
+      "url": "/html/bbsp/dhcpservercfg/dhcp2.asp"
+    },
+    {
+      "name": "DHCP Static IP Configuration",
+      "url": "/html/bbsp/dhcpstatic/dhcpstatic.asp"
+    },
+    {
+      "name": "DHCPv6 Server Configuration",
+      "url": "/html/bbsp/lanaddress/lanaddress.asp"
+    },
+    {
+      "name": "DHCPv6 Static IP Configuration",
+      "url": "/html/bbsp/dhcpstaticaddr/dhcpstaticaddress.asp"
+    },
+    {
+      "name": "DHCPv6 Information",
+      "url": "/html/bbsp/dhcpv6info/dhcpv6info.asp"
+    },
+    {
+      "name": "Security Configuration",
+      "url": "/html/bbsp/firewalllevel/firewalllevel.asp"
+    },
+    {
+      "name": "IPv4 Firewall Level Configuration",
+      "url": "/html/bbsp/firewalllevel/firewalllevel.asp"
+    },
+    {
+      "name": "DoS Configuration",
+      "url": "/html/bbsp/Dos/Dos.asp"
+    },
+    {
+      "name": "IPv4 Address Filtering",
+      "url": "/html/bbsp/ipincoming/ipincoming.asp"
+    },
+    {
+      "name": "MAC Address Filtering",
+      "url": "/html/bbsp/macfilter/macfilter.asp"
+    },
+    {
+      "name": "Wi-Fi MAC Address Filtering",
+      "url": "/html/bbsp/wlanmacfilter/wlanmacfilter.asp"
+    },
+    {
+      "name": "Parental Control",
+      "url": "/html/bbsp/parentalctrl/parentalctrlstatus.asp"
+    },
+    {
+      "name": "Device Access Control",
+      "url": "/html/bbsp/acl/aclsmart.asp"
+    },
+    {
+      "name": "WAN Access Control Configuration",
+      "url": "/html/bbsp/wanacl/wanacl.asp"
+    },
+    {
+      "name": "Route",
+      "url": "/html/bbsp/route/route.asp"
+    },
+    {
+      "name": "Default IPv4 Route Configuration",
+      "url": "/html/bbsp/route/route.asp"
+    },
+    {
+      "name": "IPv4 Static Route Configuration",
+      "url": "/html/bbsp/staticroute/staticroute.asp"
+    },
+    {
+      "name": "IPv4 Dynamic Route Configuration",
+      "url": "/html/bbsp/dynamicroute/dynamicroute.asp"
+    },
+    {
+      "name": "IPv4 VLAN Binding Configuration",
+      "url": "/html/bbsp/vlanctc/vlanctc.asp"
+    },
+    {
+      "name": "IPv4 Service Route Configuration",
+      "url": "/html/bbsp/serviceroute/serviceroute.asp"
+    },
+    {
+      "name": "IPv4 Routing Table",
+      "url": "/html/bbsp/routeinfo/routeinfo.asp"
+    },
+    {
+      "name": "Default IPv6 Route Configuration",
+      "url": "/html/bbsp/ipv6defaultroute/defaultroute.asp"
+    },
+    {
+      "name": "IPv6 Static Route Configuration",
+      "url": "/html/bbsp/ipv6staticroute/ipv6staticroute.asp"
+    },
+    {
+      "name": "Forward Rules",
+      "url": "/html/bbsp/dmz/dmz.asp"
+    },
+    {
+      "name": "DMZ Function",
+      "url": "/html/bbsp/dmz/dmz.asp"
+    },
+    {
+      "name": "IPv4 Port Mapping",
+      "url": "/html/bbsp/portmapping/portmapping.asp"
+    },
+    {
+      "name": "Port Trigger Configuration",
+      "url": "/html/bbsp/porttrigger/porttrigger.asp"
+    },
+    {
+      "name": "Application",
+      "url": "/html/ssmp/sntp/sntp.asp"
+    },
+    {
+      "name": "Time Setting",
+      "url": "/html/ssmp/sntp/sntp.asp"
+    },
+    {
+      "name": "Media Sharing",
+      "url": "/html/ssmp/dlna/dlna.asp"
+    },
+    {
+      "name": "ALG Configuration",
+      "url": "/html/bbsp/alg/alg.asp"
+    },
+    {
+      "name": "DDNS Function",
+      "url": "/html/bbsp/ddns/ddns.asp"
+    },
+    {
+      "name": "UPnP Function",
+      "url": "/html/bbsp/upnp/upnp.asp"
+    },
+    {
+      "name": "IGMP Configuration",
+      "url": "/html/bbsp/igmp/igmp.asp"
+    },
+    {
+      "name": "Intelligent Channel Configuration",
+      "url": "/html/bbsp/qossmart/qossmart.asp"
+    },
+    {
+      "name": "Static DNS",
+      "url": "/html/bbsp/dnsconfiguration/dnsconfigcommon.asp"
+    },
+    {
+      "name": "DSCP-to-Pbit Mapping",
+      "url": "/html/bbsp/dscptopbit/dscptopbit.asp"
+    },
+    {
+      "name": "Qos Basic",
+      "url": "/html/bbsp/qos/qosbasic.asp"
+    },
+    {
+      "name": "Qos Advance",
+      "url": "/html/bbsp/qos/qosadvanced.asp"
+    },
+    {
+      "name": "WLAN",
+      "url": "/html/amp/wlanbasic/WlanBasic.asp"
+    },
+    {
+      "name": "WLAN Basic Configuration",
+      "url": "/html/amp/wlanbasic/WlanBasic.asp"
+    },
+    {
+      "name": "WLAN Advanced Configuration",
+      "url": "/html/amp/wlanadv/WlanAdvance.asp"
+    },
+    {
+      "name": "Automatic WiFi Shutdown",
+      "url": "/html/amp/wifische/WlanSchedule.asp"
+    },
+    {
+      "name": "WiFi Coverage Management",
+      "url": "/html/amp/wificovercfg/wifiCover.asp"
+    },
+    {
+      "name": "Voice",
+      "url": "/html/voip/voipinterface/voipinterface.asp"
+    },
+    {
+      "name": "VoIP Basic Configuration",
+      "url": "/html/voip/voipinterface/voipinterface.asp"
+    },
+    {
+      "name": "VoIP Advanced Configuration",
+      "url": "/html/voip/voipuser/voipuser.asp"
+    },
+    {
+      "name": "SIP/H.248 Protocol Conversion",
+      "url": "/html/voip/changeprotocol/voipchangeprotocol.asp"
+    },
+    {
+      "name": "System Management",
+      "url": "/html/ssmp/tr069/tr069.asp"
+    },
+    {
+      "name": "TR-069",
+      "url": "/html/ssmp/tr069/tr069.asp"
+    },
+    {
+      "name": "Account Management",
+      "url": "/html/ssmp/accoutcfg/accountadmin.asp"
+    },
+    {
+      "name": "Open Source Software Notice",
+      "url": "/html/ssmp/softnotice/opensfnotice.asp"
+    },
+    {
+      "name": "ONT Authentication",
+      "url": "/html/amp/ontauth/passwordcommon.asp"
+    },
+    {
+      "name": "Maintenance Diagnosis",
+      "url": "/html/ssmp/fireware/firmware.asp"
+    },
+    {
+      "name": "Software Upgrade",
+      "url": "/html/ssmp/fireware/firmware.asp"
+    },
+    {
+      "name": "Configuration File Management",
+      "url": "/html/ssmp/cfgfile/cfgfile.asp"
+    },
+    {
+      "name": "Maintenance",
+      "url": "/html/bbsp/maintenance/diagnosecommon.asp"
+    },
+    {
+      "name": "User Log",
+      "url": "/html/ssmp/userlog/logview.asp"
+    },
+    {
+      "name": "Firewall Log",
+      "url": "/html/bbsp/firewalllog/firewalllogview.asp"
+    },
+    {
+      "name": "Debug Log",
+      "url": "/html/ssmp/debuglog/debuglogview.asp"
+    },
+    {
+      "name": "Intelligent Channel Statistics",
+      "url": "/html/bbsp/qossmartstatistics/qossmartstatistics.asp"
+    },
+    {
+      "name": "Fault Info Collect",
+      "url": "/html/ssmp/collect/collectInfo.asp"
+    },
+    {
+      "name": "Remote Mirror",
+      "url": "/html/bbsp/remotepktmirror/remotepktmirror.asp"
+    },
+    {
+      "name": "VoIP Statistics",
+      "url": "/html/voip/statistic/voipstatistic.asp"
+    }
+  ],
+  "ui_pages": [
+    {
+      "path": "/CustomApp/adminguideframe.asp",
+      "title": "",
+      "size_bytes": 7407,
+      "has_onttoken": false,
+      "source": ""
+    },
+    {
+      "path": "/CustomApp/mainpage.asp",
+      "title": "",
+      "size_bytes": 16691,
+      "has_onttoken": false,
+      "source": ""
+    },
+    {
+      "path": "/html/amp/ethinfo/ethinfo.asp",
+      "title": "Eth Port Information",
+      "size_bytes": 17968,
+      "has_onttoken": false,
+      "source": ""
+    },
+    {
+      "path": "/html/amp/ontauth/passwordcommon.asp",
+      "title": "ONT Authentication",
+      "size_bytes": 40820,
+      "has_onttoken": true,
+      "source": ""
+    },
+    {
+      "path": "/html/amp/opticinfo/opticinfo.asp",
+      "title": "Optic information",
+      "size_bytes": 33518,
+      "has_onttoken": true,
+      "source": ""
+    },
+    {
+      "path": "/html/amp/wificovercfg/wifiCover.asp",
+      "title": "WiFi Coverage Management",
+      "size_bytes": 40356,
+      "has_onttoken": true,
+      "source": ""
+    },
+    {
+      "path": "/html/amp/wificoverinfo/apNeighborList.asp",
+      "title": "WLAN智能覆盖网络信息",
+      "size_bytes": 4904,
+      "has_onttoken": false,
+      "source": ""
+    },
+    {
+      "path": "/html/amp/wificoverinfo/apssidStat.asp",
+      "title": "WLAN智能覆盖网络信息",
+      "size_bytes": 8329,
+      "has_onttoken": false,
+      "source": ""
+    },
+    {
+      "path": "/html/amp/wificoverinfo/apssidStation.asp",
+      "title": "WLAN智能覆盖网络信息",
+      "size_bytes": 5874,
+      "has_onttoken": false,
+      "source": ""
+    },
+    {
+      "path": "/html/amp/wificoverinfo/wlancoverinfo.asp",
+      "title": "Smart WiFi Coverage",
+      "size_bytes": 20709,
+      "has_onttoken": false,
+      "source": ""
+    },
+    {
+      "path": "/html/amp/wifische/WlanSchedule.asp",
+      "title": "Automatic WiFi Shutdown",
+      "size_bytes": 37289,
+      "has_onttoken": true,
+      "source": ""
+    },
+    {
+      "path": "/html/amp/wlanadv/WlanAdvance.asp",
+      "title": "WLAN Advanced Configuration",
+      "size_bytes": 88081,
+      "has_onttoken": true,
+      "source": ""
+    },
+    {
+      "path": "/html/amp/wlanbasic/WlanBasic.asp",
+      "title": "wireless basic configure",
+      "size_bytes": 172025,
+      "has_onttoken": true,
+      "source": ""
+    },
+    {
+      "path": "/html/amp/wlanbasic/simplewificfg.asp",
+      "title": "WiFi Configuration",
+      "size_bytes": 19789,
+      "has_onttoken": true,
+      "source": ""
+    },
+    {
+      "path": "/html/amp/wlaninfo/wlaninfo.asp",
+      "title": "Wlan information",
+      "size_bytes": 194631,
+      "has_onttoken": true,
+      "source": ""
+    },
+    {
+      "path": "/html/bbsp/Dos/Dos.asp",
+      "title": "DosFilter",
+      "size_bytes": 9516,
+      "has_onttoken": true,
+      "source": ""
+    },
+    {
+      "path": "/html/bbsp/acl/aclsmart.asp",
+      "title": "ACL",
+      "size_bytes": 7389,
+      "has_onttoken": true,
+      "source": ""
+    },
+    {
+      "path": "/html/bbsp/alg/alg.asp",
+      "title": "ALG",
+      "size_bytes": 14403,
+      "has_onttoken": true,
+      "source": ""
+    },
+    {
+      "path": "/html/bbsp/ddns/ddns.asp",
+      "title": "DDNS",
+      "size_bytes": 36476,
+      "has_onttoken": true,
+      "source": ""
+    },
+    {
+      "path": "/html/bbsp/dhcp/dhcp.asp",
+      "title": "DHCP Configure",
+      "size_bytes": 30374,
+      "has_onttoken": true,
+      "source": ""
+    },
+    {
+      "path": "/html/bbsp/dhcpservercfg/dhcp2.asp",
+      "title": "DHCP Configure",
+      "size_bytes": 80148,
+      "has_onttoken": true,
+      "source": ""
+    },
+    {
+      "path": "/html/bbsp/dhcpstatic/dhcpstatic.asp",
+      "title": "Dhcp static config",
+      "size_bytes": 11122,
+      "has_onttoken": true,
+      "source": ""
+    },
+    {
+      "path": "/html/bbsp/dhcpstaticaddr/dhcpstaticaddress.asp",
+      "title": "Dhcpv6 staitc ipv6 address config",
+      "size_bytes": 11558,
+      "has_onttoken": true,
+      "source": ""
+    },
+    {
+      "path": "/html/bbsp/dhcpv6info/dhcpv6info.asp",
+      "title": "DHCPv6 Server Information",
+      "size_bytes": 7256,
+      "has_onttoken": false,
+      "source": ""
+    },
+    {
+      "path": "/html/bbsp/dmz/dmz.asp",
+      "title": "DMZ",
+      "size_bytes": 28283,
+      "has_onttoken": true,
+      "source": ""
+    },
+    {
+      "path": "/html/bbsp/dnsconfiguration/dnsconfigcommon.asp",
+      "title": "dnsconfigcommon",
+      "size_bytes": 23809,
+      "has_onttoken": true,
+      "source": ""
+    },
+    {
+      "path": "/html/bbsp/dscptopbit/dscptopbit.asp",
+      "title": "Dscp To Pbit Mapping",
+      "size_bytes": 5658,
+      "has_onttoken": true,
+      "source": ""
+    },
+    {
+      "path": "/html/bbsp/dynamicroute/dynamicroute.asp",
+      "title": "Dynamic Route",
+      "size_bytes": 21291,
+      "has_onttoken": true,
+      "source": ""
+    },
+    {
+      "path": "/html/bbsp/firewalllevel/firewalllevel.asp",
+      "title": "Firewall Level",
+      "size_bytes": 5390,
+      "has_onttoken": true,
+      "source": ""
+    },
+    {
+      "path": "/html/bbsp/firewalllog/firewalllogview.asp",
+      "title": "Firewall Log",
+      "size_bytes": 14519,
+      "has_onttoken": true,
+      "source": ""
+    },
+    {
+      "path": "/html/bbsp/igmp/igmp.asp",
+      "title": "igmp",
+      "size_bytes": 32552,
+      "has_onttoken": true,
+      "source": ""
+    },
+    {
+      "path": "/html/bbsp/ipincoming/ipincoming.asp",
+      "title": "IP Incoming Filter",
+      "size_bytes": 47192,
+      "has_onttoken": true,
+      "source": ""
+    },
+    {
+      "path": "/html/bbsp/ipv6defaultroute/defaultroute.asp",
+      "title": "Default Route Configuration",
+      "size_bytes": 8029,
+      "has_onttoken": true,
+      "source": ""
+    },
+    {
+      "path": "/html/bbsp/ipv6staticroute/ipv6staticroute.asp",
+      "title": "IPv6 Static Route Configuration",
+      "size_bytes": 18954,
+      "has_onttoken": true,
+      "source": ""
+    },
+    {
+      "path": "/html/bbsp/lanaddress/lanaddress.asp",
+      "title": "LAN Address Configuration",
+      "size_bytes": 53606,
+      "has_onttoken": true,
+      "source": ""
+    },
+    {
+      "path": "/html/bbsp/layer3/layer3.asp",
+      "title": "layer3",
+      "size_bytes": 16493,
+      "has_onttoken": true,
+      "source": ""
+    },
+    {
+      "path": "/html/bbsp/macfilter/macfilter.asp",
+      "title": "MAC Filter",
+      "size_bytes": 14127,
+      "has_onttoken": true,
+      "source": ""
+    },
+    {
+      "path": "/html/bbsp/maintenance/diagnosecommon.asp",
+      "title": "Diagnose Ping Configuration",
+      "size_bytes": 56180,
+      "has_onttoken": true,
+      "source": ""
+    },
+    {
+      "path": "/html/bbsp/parentalctrl/parentalctrlStat.asp",
+      "title": "PCCStat",
+      "size_bytes": 7308,
+      "has_onttoken": true,
+      "source": ""
+    },
+    {
+      "path": "/html/bbsp/parentalctrl/parentalctrlmac.asp",
+      "title": "Children List",
+      "size_bytes": 20475,
+      "has_onttoken": true,
+      "source": ""
+    },
+    {
+      "path": "/html/bbsp/parentalctrl/parentalctrlstatus.asp",
+      "title": "PCCstatus",
+      "size_bytes": 10085,
+      "has_onttoken": false,
+      "source": ""
+    },
+    {
+      "path": "/html/bbsp/parentalctrl/parentalctrltemplate.asp",
+      "title": "PCCTemplate",
+      "size_bytes": 28673,
+      "has_onttoken": true,
+      "source": ""
+    },
+    {
+      "path": "/html/bbsp/parentalctrl/parentalctrltemplatename.asp",
+      "title": "PCCTemplateName",
+      "size_bytes": 10444,
+      "has_onttoken": true,
+      "source": ""
+    },
+    {
+      "path": "/html/bbsp/parentalctrl/parentalctrltime.asp",
+      "title": "PCC",
+      "size_bytes": 26825,
+      "has_onttoken": true,
+      "source": ""
+    },
+    {
+      "path": "/html/bbsp/parentalctrl/parentalctrlurl.asp",
+      "title": "URL Filter",
+      "size_bytes": 24224,
+      "has_onttoken": true,
+      "source": ""
+    },
+    {
+      "path": "/html/bbsp/parentalctrl/urlList.asp",
+      "title": "PCCUrlList",
+      "size_bytes": 7504,
+      "has_onttoken": false,
+      "source": ""
+    },
+    {
+      "path": "/html/bbsp/portmapping/portmapping.asp",
+      "title": "",
+      "size_bytes": 828,
+      "has_onttoken": false,
+      "source": ""
+    },
+    {
+      "path": "/html/bbsp/portmapping/portmappingnew.asp",
+      "title": "Portmapping",
+      "size_bytes": 92939,
+      "has_onttoken": true,
+      "source": ""
+    },
+    {
+      "path": "/html/bbsp/portmapping/portmappingold.asp",
+      "title": "Portmapping",
+      "size_bytes": 90710,
+      "has_onttoken": true,
+      "source": ""
+    },
+    {
+      "path": "/html/bbsp/porttrigger/porttrigger.asp",
+      "title": "Port Trigger",
+      "size_bytes": 33097,
+      "has_onttoken": true,
+      "source": ""
+    },
+    {
+      "path": "/html/bbsp/qos/qosadvanced.asp",
+      "title": "qos",
+      "size_bytes": 90566,
+      "has_onttoken": true,
+      "source": ""
+    },
+    {
+      "path": "/html/bbsp/qos/qosbasic.asp",
+      "title": "qos",
+      "size_bytes": 8629,
+      "has_onttoken": true,
+      "source": ""
+    },
+    {
+      "path": "/html/bbsp/qossmart/qossmart.asp",
+      "title": "Intelligent Channel",
+      "size_bytes": 40122,
+      "has_onttoken": true,
+      "source": ""
+    },
+    {
+      "path": "/html/bbsp/qossmartstatistics/qossmartstatistics.asp",
+      "title": "Intelligent Channel Statistics",
+      "size_bytes": 11760,
+      "has_onttoken": true,
+      "source": ""
+    },
+    {
+      "path": "/html/bbsp/remotepktmirror/remotepktmirror.asp",
+      "title": "Remote package mirror",
+      "size_bytes": 11526,
+      "has_onttoken": true,
+      "source": ""
+    },
+    {
+      "path": "/html/bbsp/route/route.asp",
+      "title": "Chinese -- Static Route",
+      "size_bytes": 6127,
+      "has_onttoken": true,
+      "source": ""
+    },
+    {
+      "path": "/html/bbsp/routeinfo/routeinfo.asp",
+      "title": "RouteShow",
+      "size_bytes": 9465,
+      "has_onttoken": true,
+      "source": ""
+    },
+    {
+      "path": "/html/bbsp/serviceroute/serviceroute.asp",
+      "title": "Service Route",
+      "size_bytes": 10920,
+      "has_onttoken": true,
+      "source": ""
+    },
+    {
+      "path": "/html/bbsp/staticroute/staticroute.asp",
+      "title": "Static Route",
+      "size_bytes": 29335,
+      "has_onttoken": true,
+      "source": ""
+    },
+    {
+      "path": "/html/bbsp/upnp/upnp.asp",
+      "title": "UPnP",
+      "size_bytes": 14310,
+      "has_onttoken": true,
+      "source": ""
+    },
+    {
+      "path": "/html/bbsp/userdevinfo/userdevinfosmart.asp",
+      "title": "User Device Information",
+      "size_bytes": 29586,
+      "has_onttoken": false,
+      "source": ""
+    },
+    {
+      "path": "/html/bbsp/vlanctc/vlanctc.asp",
+      "title": "LAN VLAN Bind Configuration",
+      "size_bytes": 17853,
+      "has_onttoken": true,
+      "source": ""
+    },
+    {
+      "path": "/html/bbsp/wan/wan.asp",
+      "title": "WAN Configuration",
+      "size_bytes": 85573,
+      "has_onttoken": true,
+      "source": ""
+    },
+    {
+      "path": "/html/bbsp/wanacl/wanacl.asp",
+      "title": "Wan Access Configuration",
+      "size_bytes": 25103,
+      "has_onttoken": true,
+      "source": ""
+    },
+    {
+      "path": "/html/bbsp/waninfo/waninfo.asp",
+      "title": "WAN Information",
+      "size_bytes": 58170,
+      "has_onttoken": true,
+      "source": ""
+    },
+    {
+      "path": "/html/bbsp/wlanmacfilter/wlanmacfilter.asp",
+      "title": "Chinese -- MAC Filter",
+      "size_bytes": 18415,
+      "has_onttoken": true,
+      "source": ""
+    },
+    {
+      "path": "/html/ssmp/accoutcfg/accountadmin.asp",
+      "title": "",
+      "size_bytes": 17040,
+      "has_onttoken": true,
+      "source": ""
+    },
+    {
+      "path": "/html/ssmp/accoutcfg/ontmngt.asp",
+      "title": "",
+      "size_bytes": 11092,
+      "has_onttoken": true,
+      "source": ""
+    },
+    {
+      "path": "/html/ssmp/bss/bssinfo.asp",
+      "title": "",
+      "size_bytes": 8220,
+      "has_onttoken": false,
+      "source": ""
+    },
+    {
+      "path": "/html/ssmp/bss/guidebssinfo.asp",
+      "title": "",
+      "size_bytes": 8478,
+      "has_onttoken": false,
+      "source": ""
+    },
+    {
+      "path": "/html/ssmp/cfgfile/cfgfile.asp",
+      "title": "",
+      "size_bytes": 7173,
+      "has_onttoken": true,
+      "source": ""
+    },
+    {
+      "path": "/html/ssmp/cfgguide/guideindex.asp",
+      "title": "",
+      "size_bytes": 6732,
+      "has_onttoken": false,
+      "source": ""
+    },
+    {
+      "path": "/html/ssmp/collect/collectInfo.asp",
+      "title": "",
+      "size_bytes": 4823,
+      "has_onttoken": true,
+      "source": ""
+    },
+    {
+      "path": "/html/ssmp/debuglog/debuglogview.asp",
+      "title": "",
+      "size_bytes": 45753,
+      "has_onttoken": true,
+      "source": ""
+    },
+    {
+      "path": "/html/ssmp/deviceinfo/deviceinfo.asp",
+      "title": "",
+      "size_bytes": 15985,
+      "has_onttoken": false,
+      "source": ""
+    },
+    {
+      "path": "/html/ssmp/dlna/dlna.asp",
+      "title": "",
+      "size_bytes": 10042,
+      "has_onttoken": true,
+      "source": ""
+    },
+    {
+      "path": "/html/ssmp/fireware/firmware.asp",
+      "title": "",
+      "size_bytes": 5593,
+      "has_onttoken": true,
+      "source": ""
+    },
+    {
+      "path": "/html/ssmp/maintain/smartdiagnose.asp",
+      "title": "",
+      "size_bytes": 46184,
+      "has_onttoken": false,
+      "source": ""
+    },
+    {
+      "path": "/html/ssmp/samba/sambasmart.asp",
+      "title": "",
+      "size_bytes": 30517,
+      "has_onttoken": true,
+      "source": ""
+    },
+    {
+      "path": "/html/ssmp/smartontinfo/smatontinfo.asp",
+      "title": "",
+      "size_bytes": 11904,
+      "has_onttoken": false,
+      "source": ""
+    },
+    {
+      "path": "/html/ssmp/smblist/smb_choosedir_list.asp",
+      "title": "dir/usb/",
+      "size_bytes": 7430,
+      "has_onttoken": false,
+      "source": ""
+    },
+    {
+      "path": "/html/ssmp/sntp/sntp.asp",
+      "title": "",
+      "size_bytes": 40735,
+      "has_onttoken": true,
+      "source": ""
+    },
+    {
+      "path": "/html/ssmp/softnotice/opensfnotice.asp",
+      "title": "",
+      "size_bytes": 5724,
+      "has_onttoken": false,
+      "source": ""
+    },
+    {
+      "path": "/html/ssmp/tr069/tr069.asp",
+      "title": "",
+      "size_bytes": 19779,
+      "has_onttoken": true,
+      "source": ""
+    },
+    {
+      "path": "/html/ssmp/userlog/logview.asp",
+      "title": "",
+      "size_bytes": 131964,
+      "has_onttoken": true,
+      "source": ""
+    },
+    {
+      "path": "/html/voip/changeprotocol/voipchangeprotocol.asp",
+      "title": "VOIP Interface",
+      "size_bytes": 5104,
+      "has_onttoken": true,
+      "source": ""
+    },
+    {
+      "path": "/html/voip/statistic/voipstatistic.asp",
+      "title": "VOIP Interface",
+      "size_bytes": 10476,
+      "has_onttoken": true,
+      "source": ""
+    },
+    {
+      "path": "/html/voip/status/h248voipmaintain.asp",
+      "title": "VOIP Status",
+      "size_bytes": 11948,
+      "has_onttoken": true,
+      "source": ""
+    },
+    {
+      "path": "/html/voip/status/sipvoipmaintain.asp",
+      "title": "VOIP Status",
+      "size_bytes": 13496,
+      "has_onttoken": true,
+      "source": ""
+    },
+    {
+      "path": "/html/voip/status/smarth248voipmaintain.asp",
+      "title": "VOIP Status",
+      "size_bytes": 18042,
+      "has_onttoken": false,
+      "source": ""
+    },
+    {
+      "path": "/html/voip/status/smartsipvoipmaintain.asp",
+      "title": "VOIP Status",
+      "size_bytes": 20546,
+      "has_onttoken": false,
+      "source": ""
+    },
+    {
+      "path": "/html/voip/status/smartvoipmaintain.asp",
+      "title": "voip maintain...",
+      "size_bytes": 767,
+      "has_onttoken": false,
+      "source": ""
+    },
+    {
+      "path": "/html/voip/status/voipmaintain.asp",
+      "title": "voip maintain...",
+      "size_bytes": 753,
+      "has_onttoken": false,
+      "source": ""
+    },
+    {
+      "path": "/html/voip/voiperror/voiperror.asp",
+      "title": "Voice -- novoiceprofile",
+      "size_bytes": 1460,
+      "has_onttoken": false,
+      "source": ""
+    },
+    {
+      "path": "/html/voip/voipinterface/h248voipinterface.asp",
+      "title": "VOIP Interface",
+      "size_bytes": 100551,
+      "has_onttoken": true,
+      "source": ""
+    },
+    {
+      "path": "/html/voip/voipinterface/sipvoipinterface.asp",
+      "title": "VOIP Interface",
+      "size_bytes": 116149,
+      "has_onttoken": true,
+      "source": ""
+    },
+    {
+      "path": "/html/voip/voipinterface/voipinterface.asp",
+      "title": "voip interface...",
+      "size_bytes": 1657,
+      "has_onttoken": false,
+      "source": ""
+    },
+    {
+      "path": "/html/voip/voipuser/h248voipuser.asp",
+      "title": "VOIP User",
+      "size_bytes": 42873,
+      "has_onttoken": true,
+      "source": ""
+    },
+    {
+      "path": "/html/voip/voipuser/sipvoipuser.asp",
+      "title": "",
+      "size_bytes": 75838,
+      "has_onttoken": true,
+      "source": ""
+    },
+    {
+      "path": "/html/voip/voipuser/voipuser.asp",
+      "title": "voip user...",
+      "size_bytes": 1522,
+      "has_onttoken": false,
+      "source": ""
+    },
+    {
+      "path": "/index.asp",
+      "title": "",
+      "size_bytes": 21525,
+      "has_onttoken": false,
+      "source": ""
+    },
+    {
+      "path": "/login.asp",
+      "title": "",
+      "size_bytes": 11480,
+      "has_onttoken": false,
+      "source": ""
+    },
+    {
+      "path": "/mainpage.asp",
+      "title": "",
+      "size_bytes": 20808,
+      "has_onttoken": false,
+      "source": ""
+    },
+    {
+      "path": "/refresh.asp",
+      "title": "",
+      "size_bytes": 2295,
+      "has_onttoken": false,
+      "source": ""
+    },
+    {
+      "path": "/resource/common/InitForm.asp",
+      "title": "",
+      "size_bytes": 57360,
+      "has_onttoken": false,
+      "source": ""
+    }
+  ],
+  "unavailable_404": [
+    {
+      "path": "/CustomApp/guidebssinfo.asp",
+      "status": 404
+    },
+    {
+      "path": "/CustomApp/userguideframe.asp",
+      "status": 404
+    },
+    {
+      "path": "/CustomApp/userguideframe_singtel.asp",
+      "status": 404
+    },
+    {
+      "path": "/asp/CustomApp/mainpage.asp",
+      "status": 404
+    },
+    {
+      "path": "/asp/GetLocalTime.asp",
+      "status": 404
+    },
+    {
+      "path": "/asp/StartFileLoad.asp",
+      "status": 404
+    },
+    {
+      "path": "/html/amp/ontauth/password.asp",
+      "status": 404
+    },
+    {
+      "path": "/html/amp/opticinfo/getOpticInfo.asp",
+      "status": 404
+    },
+    {
+      "path": "/html/amp/wlanbasic/refreshTime.asp",
+      "status": 404
+    },
+    {
+      "path": "/html/bbsp/maintenance/GetNslookupOpResult.asp",
+      "status": 404
+    },
+    {
+      "path": "/html/bbsp/maintenance/GetNslookupResult.asp",
+      "status": 404
+    },
+    {
+      "path": "/html/bbsp/maintenance/getStbDiagnoseResult.asp",
+      "status": 404
+    },
+    {
+      "path": "/html/ssmp/cfgguide/guideindex_singtel.asp",
+      "status": 404
+    },
+    {
+      "path": "/html/ssmp/cfgguide/userguidecfgdone.asp",
+      "status": 404
+    },
+    {
+      "path": "/html/ssmp/reset/reset.asp",
+      "status": 404
+    },
+    {
+      "path": "/html/ssmp/softnotice/sonetnotice.asp",
+      "status": 404
+    },
+    {
+      "path": "/html/voip/authfail/voipdisplayauthfail.asp",
+      "status": 404
+    }
+  ]
+}
