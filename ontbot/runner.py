@@ -5,14 +5,22 @@ from __future__ import annotations
 import logging
 import os
 import threading
+import uuid
 from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
 from typing import Any
 
-from .client import OntClient
+from .client import LoginError, OntClient, OntError
 from .config import Config
-from .detector import DetectionResult, WifiClient, apply_snapshot, build_wifi_clients
+from .detector import (
+    EVENT_POLL_FAILURE,
+    EVENT_POLL_RECOVERED,
+    DetectionResult,
+    WifiClient,
+    apply_snapshot,
+    build_wifi_clients,
+)
 from .notifier import DeliveryResult, Notifier, format_event
 from .state import StateStore
 
@@ -25,6 +33,31 @@ def _now() -> datetime:
 
 def _stamp(moment: datetime | None = None) -> str:
     return (moment or _now()).isoformat(timespec="seconds")
+
+
+def retry_delay(config: Config, failures: int, login_failure: bool = False) -> int:
+    """Delay before the next poll after ``failures`` consecutive failures.
+
+    Login failures use the fixed ``LOGIN_RETRY_SECONDS`` cooldown right away
+    so repeated bad credentials do not trip the ONT's admin login lockout.
+    Other failures back off exponentially from the normal poll interval up to
+    ``MAX_BACKOFF_SECONDS``.
+    """
+    if login_failure:
+        return max(2, int(config.login_retry_seconds))
+    exponent = min(max(int(failures), 1) - 1, 10)
+    delay = int(config.poll_interval_seconds) * (2 ** exponent)
+    return max(
+        int(config.poll_interval_seconds),
+        min(int(config.max_backoff_seconds), delay),
+    )
+
+
+def _safe_reason(exc: BaseException) -> str:
+    """Short failure description safe to put in a notification."""
+    if isinstance(exc, (LoginError, OntError)):
+        return (str(exc) or type(exc).__name__)[:200]
+    return f"{type(exc).__name__}: {str(exc)[:160]}"
 
 
 class InstanceLock:
@@ -162,6 +195,33 @@ class OntBotService:
         stats["last_error"] = None
         state["updated_at"] = stamp
 
+        # If an outage was previously notified, tell the operator that the bot
+        # can poll again. Without a prior alert, recovery is silent.
+        health = state.setdefault("health", {})
+        was_alerted = bool(health.get("failure_alerted"))
+        previous_failures = int(health.get("consecutive_failures") or 0)
+        if was_alerted:
+            state.setdefault("pending", []).append(
+                {
+                    "id": uuid.uuid4().hex,
+                    "event_type": EVENT_POLL_RECOVERED,
+                    "failures": previous_failures,
+                    "failing_since": health.get("failing_since"),
+                    "detected_at": stamp,
+                    "attempts": 0,
+                }
+            )
+            LOG.info(
+                "ONT bot recovered after %d failed poll(s); recovery notification queued",
+                previous_failures,
+            )
+        health["consecutive_failures"] = 0
+        health["failing_since"] = None
+        health["failure_alerted"] = False
+        if was_alerted:
+            health["alerted_at"] = None
+            health["recovered_at"] = stamp
+
         if detection.first_run:
             if detection.seeded_macs:
                 LOG.info(
@@ -236,9 +296,10 @@ class OntBotService:
                 event["last_attempt_at"] = stamp
                 remaining.append(event)
                 LOG.warning(
-                    "Notification for %s still pending on channel(s) %s (attempt %d); "
+                    "Notification %s (%s) still pending on channel(s) %s (attempt %d); "
                     "it will be retried on the next poll.",
-                    event.get("mac") or "unknown device",
+                    event.get("mac") or event.get("id") or "unknown",
+                    event.get("event_type") or "event",
                     ", ".join(still_pending),
                     event["attempts"],
                 )
@@ -257,16 +318,73 @@ class OntBotService:
 
     # ---------------------------------------------------------------- errors
     def record_error(self, exc: BaseException) -> None:
-        """Record the latest poll error in state without crashing the loop."""
+        """Record a poll failure and queue a health alert when warranted.
+
+        Login failures alert immediately (bad/expired credentials or a changed
+        login page need operator attention and hammering the ONT risks an admin
+        lockout). Other failures alert after ``FAILURE_ALERT_THRESHOLD``
+        consecutive failures so a single transient timeout stays quiet. The
+        alert is queued once per outage; recovery queues a matching notification.
+        """
         try:
             state = self.store.load()
+            now = _stamp()
             stats = state.setdefault("stats", {})
-            stats["last_poll_at"] = _stamp()
+            stats["last_poll_at"] = now
             stats["last_error"] = f"{type(exc).__name__}: {str(exc)[:200]}"
-            state["updated_at"] = stats["last_poll_at"]
+            health = state.setdefault("health", {})
+            streak = int(health.get("consecutive_failures") or 0) + 1
+            health["consecutive_failures"] = streak
+            health["last_error_at"] = now
+            health["last_error_type"] = type(exc).__name__
+            if not health.get("failing_since"):
+                health["failing_since"] = now
+
+            is_login = isinstance(exc, LoginError)
+            threshold = max(1, int(self.config.failure_alert_threshold))
+            should_alert = is_login or streak >= threshold
+            if should_alert and not health.get("failure_alerted"):
+                category = "login" if is_login else "connection"
+                reason = _safe_reason(exc)
+                state.setdefault("pending", []).append(
+                    {
+                        "id": uuid.uuid4().hex,
+                        "event_type": EVENT_POLL_FAILURE,
+                        "category": category,
+                        "reason": reason,
+                        "failures": streak,
+                        "detected_at": now,
+                        "attempts": 0,
+                    }
+                )
+                health["failure_alerted"] = True
+                health["alerted_at"] = now
+                LOG.warning(
+                    "Queued ONT %s failure notification after %d failed poll(s): %s",
+                    category,
+                    streak,
+                    reason,
+                )
+            state["updated_at"] = now
             self.store.save(state)
         except Exception as state_exc:  # noqa: BLE001
             LOG.warning("Could not persist poll error: %s", type(state_exc).__name__)
+
+    def handle_poll_failure(self, exc: BaseException) -> None:
+        """Record a poll failure and still retry previously queued alerts.
+
+        Delivery of pending notifications must not depend on the ONT being
+        reachable: an alert detected before the outage still gets retried on
+        every failed poll (and any new health alert is delivered right away).
+        """
+        self.record_error(exc)
+        try:
+            self.flush_pending()
+        except Exception as flush_exc:  # noqa: BLE001
+            LOG.warning(
+                "Could not flush pending notifications after poll failure: %s",
+                type(flush_exc).__name__,
+            )
 
     # ------------------------------------------------------------------ loop
     def run_forever(
@@ -284,10 +402,13 @@ class OntBotService:
             )
         LOG.info("ONT bot starting: %s", self.config.public_summary())
         attempts = 0
+        failures = 0
         try:
             while not stop.is_set():
+                login_failure = False
                 try:
                     result = self.poll_once()
+                    failures = 0
                     if result.detection.new_macs:
                         LOG.info(
                             "New Wi-Fi DHCP client(s): %s",
@@ -303,12 +424,23 @@ class OntBotService:
                             "%d notification(s) still pending retry", result.pending_remaining
                         )
                 except Exception as exc:  # noqa: BLE001 - keep polling on any failure
+                    failures += 1
+                    login_failure = isinstance(exc, LoginError)
                     LOG.error("Poll failed: %s: %s", type(exc).__name__, exc)
-                    self.record_error(exc)
+                    self.handle_poll_failure(exc)
                 attempts += 1
                 if max_polls is not None and attempts >= max_polls:
                     break
-                if stop.wait(self.config.poll_interval_seconds):
+                if failures:
+                    delay = retry_delay(self.config, failures, login_failure)
+                    LOG.info(
+                        "Next poll in %d second(s) after %d consecutive failure(s)",
+                        delay,
+                        failures,
+                    )
+                else:
+                    delay = self.config.poll_interval_seconds
+                if stop.wait(delay):
                     break
         finally:
             self.client.close()

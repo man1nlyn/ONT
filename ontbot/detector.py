@@ -33,6 +33,8 @@ LOG = logging.getLogger("ontbot.detector")
 EVENT_JOIN = "wifi_dhcp_join"
 EVENT_IP_CHANGE = "wifi_dhcp_ip_change"
 EVENT_TEST = "test"
+EVENT_POLL_FAILURE = "ont_poll_failure"
+EVENT_POLL_RECOVERED = "ont_poll_recovered"
 
 STATUS_ONLINE = "Online"
 

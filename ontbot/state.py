@@ -38,6 +38,15 @@ def new_state() -> dict[str, Any]:
             "last_success_at": None,
             "last_error": None,
         },
+        "health": {
+            "consecutive_failures": 0,
+            "failing_since": None,
+            "failure_alerted": False,
+            "alerted_at": None,
+            "last_error_at": None,
+            "last_error_type": None,
+            "recovered_at": None,
+        },
     }
 
 
@@ -62,6 +71,9 @@ def _normalize_state(data: Any) -> dict[str, Any]:
     stats = data.get("stats")
     if isinstance(stats, dict):
         state["stats"].update(stats)
+    health = data.get("health")
+    if isinstance(health, dict):
+        state["health"].update(health)
 
     if incoming_version < STATE_VERSION:
         # v1 states only recorded online clients and had no per-channel outbox.

@@ -89,6 +89,27 @@ class ParserTests(unittest.TestCase):
         self.assertEqual(len(objects), 1)
         self.assertEqual(objects[0], ['Bob"s (phone)', "line\nbreak", "AB", "colon:"])
 
+    def test_empty_but_valid_payloads_return_empty_lists(self):
+        devices_text = (
+            "function USERDevice(Domain,IpAddr,MacAddr,Port,IpType,DevType,"
+            "DevStatus,PortType,Time,HostName,IPv4Enabled,IPv6Enabled,DeviceType) {}\n"
+            "var UserDevinfo = new Array(null);"
+        )
+        dhcp_text = (
+            "function DHCPInfo(domain,name,ip,mac,remaintime,devtype,interfacetype,AddressSource) {}\n"
+            "var UserDhcpinfo = new Array(null);"
+        )
+        self.assertEqual(parse_user_dev_info(devices_text), [])
+        self.assertEqual(parse_dhcp_info(dhcp_text), [])
+
+    def test_unexpected_page_raises_parse_error(self):
+        with self.assertRaises(ParseError):
+            parse_user_dev_info("<html><body>maintenance</body></html>")
+        with self.assertRaises(ParseError):
+            parse_user_dev_info('{"error": "session expired"}')
+        with self.assertRaises(ParseError):
+            parse_dhcp_info("<html><body>maintenance</body></html>")
+
     def test_unterminated_call_raises(self):
         with self.assertRaises(ParseError):
             parse_new_objects('new Thing("abc", "def"', "Thing")

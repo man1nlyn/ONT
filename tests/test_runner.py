@@ -3,9 +3,10 @@ import tempfile
 import unittest
 from pathlib import Path
 
+from ontbot.client import LoginRejected, OntError
 from ontbot.config import Config
 from ontbot.notifier import DeliveryReport, DeliveryResult
-from ontbot.runner import InstanceLock, OntBotService
+from ontbot.runner import InstanceLock, OntBotService, retry_delay
 from ontbot.state import StateStore
 from tests.test_detector import make_device, make_lease
 
@@ -39,6 +40,20 @@ class FakeClient:
 
     def close(self):
         self.closed = True
+
+
+class FailingClient(FakeClient):
+    """FakeClient that can simulate router/login/network failures."""
+
+    def __init__(self, devices, leases):
+        super().__init__(devices, leases)
+        self.error = None
+
+    def fetch_client_snapshot(self):
+        self.calls += 1
+        if self.error is not None:
+            raise self.error
+        return self.devices, self.leases, self.dev_ok, self.dhcp_ok
 
 
 class FakeNotifier:
@@ -270,10 +285,136 @@ class ServiceTests(unittest.TestCase):
     def test_record_error_persists_last_error(self):
         with tempfile.TemporaryDirectory() as tmp:
             cfg = make_config(tmp)
-            service = OntBotService(cfg, client=FakeClient([], []), notifier=FakeNotifier())
+            notifier = FakeNotifier()
+            service = OntBotService(cfg, client=FakeClient([], []), notifier=notifier)
             service.record_error(RuntimeError("temporary failure"))
             state = service.store.load()
             self.assertIn("RuntimeError: temporary failure", state["stats"]["last_error"])
+            self.assertEqual(state["health"]["consecutive_failures"], 1)
+            # Default threshold is 3: a single generic failure must stay quiet.
+            self.assertFalse(state["health"]["failure_alerted"])
+            self.assertEqual(state["pending"], [])
+            self.assertEqual(notifier.messages, [])
+
+    def test_login_failure_alerts_immediately_once_and_recovery_notifies(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            cfg = make_config(tmp, poll_interval_seconds=2, login_retry_seconds=300)
+            devices, leases = self._snapshot()
+            client = FailingClient(devices, leases)
+            notifier = FakeNotifier()
+            service = OntBotService(cfg, client=client, notifier=notifier)
+            service.poll_once()  # seed
+
+            client.error = LoginRejected(
+                "Login was refused: no session cookie (check ONT_USERNAME/ONT_PASSWORD)"
+            )
+            service.run_forever(max_polls=1)
+            self.assertEqual(len(notifier.messages), 1)
+            title, body, event = notifier.messages[0]
+            self.assertEqual(title, "ONT bot cannot log in to the router")
+            self.assertIn("Login was refused", body)
+            self.assertEqual(event["category"], "login")
+            self.assertEqual(event["event_type"], "ont_poll_failure")
+
+            state = service.store.load()
+            self.assertEqual(state["health"]["consecutive_failures"], 1)
+            self.assertTrue(state["health"]["failure_alerted"])
+            self.assertIsNotNone(state["health"]["failing_since"])
+            self.assertEqual(state["pending"], [])
+            self.assertIn("LoginRejected", state["stats"]["last_error"])
+            self.assertEqual(len(state["known"]), 1)  # known clients preserved
+
+            # Repeated failures must not spam: still one alert, streak grows.
+            service.run_forever(max_polls=1)
+            self.assertEqual(len(notifier.messages), 1)
+            state = service.store.load()
+            self.assertEqual(state["health"]["consecutive_failures"], 2)
+            self.assertEqual(state["health"]["last_error_type"], "LoginRejected")
+
+            # Recovering queues and delivers a single recovery notification.
+            client.error = None
+            service.run_forever(max_polls=1)
+            self.assertEqual(len(notifier.messages), 2)
+            title, body, event = notifier.messages[1]
+            self.assertEqual(title, "ONT bot recovered")
+            self.assertIn("Consecutive failed polls before recovery: 2", body)
+            self.assertEqual(event["event_type"], "ont_poll_recovered")
+            state = service.store.load()
+            self.assertEqual(state["health"]["consecutive_failures"], 0)
+            self.assertIsNone(state["health"]["failing_since"])
+            self.assertFalse(state["health"]["failure_alerted"])
+            self.assertIsNotNone(state["health"]["recovered_at"])
+            self.assertIsNone(state["stats"]["last_error"])
+            self.assertEqual(state["pending"], [])
+
+    def test_generic_failure_threshold_and_pending_outbox_still_retried(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            cfg = make_config(
+                tmp,
+                poll_interval_seconds=2,
+                max_backoff_seconds=8,
+                failure_alert_threshold=2,
+            )
+            devices, leases = self._snapshot()
+            client = FailingClient(devices, leases)
+            notifier = FakeNotifier()
+            service = OntBotService(cfg, client=client, notifier=notifier)
+            service.poll_once()  # seed
+
+            # A new client alert fails delivery and stays queued.
+            d, l = self._snapshot("aa:aa:aa:aa:aa:09", ip="192.168.100.99")
+            client.devices = devices + d
+            client.leases = leases + l
+            notifier.failing.add("fake")
+            queued = service.poll_once()
+            self.assertEqual(queued.pending_remaining, 1)
+            notifier.failing.clear()
+
+            # Router becomes unreachable: the queued alert is still retried and
+            # delivered even though the poll itself failed.
+            client.error = OntError("ONT request failed (ConnectionRefusedError)")
+            service.run_forever(max_polls=1)
+            self.assertEqual(len(notifier.messages), 2)
+            self.assertEqual(notifier.messages[1][2]["event_type"], "wifi_dhcp_join")
+            state = service.store.load()
+            self.assertEqual(state["pending"], [])
+            self.assertEqual(state["health"]["consecutive_failures"], 1)
+            self.assertFalse(state["health"]["failure_alerted"])
+
+            # Second consecutive failure crosses the threshold (2): alert once.
+            service.run_forever(max_polls=1)
+            self.assertEqual(len(notifier.messages), 3)
+            title, body, event = notifier.messages[2]
+            self.assertEqual(title, "ONT bot cannot reach the router")
+            self.assertEqual(event["category"], "connection")
+            self.assertIn("ConnectionRefusedError", body)
+            state = service.store.load()
+            self.assertEqual(state["health"]["consecutive_failures"], 2)
+            self.assertTrue(state["health"]["failure_alerted"])
+            self.assertEqual(state["pending"], [])
+
+            # Third failure: no duplicate outage alert.
+            service.run_forever(max_polls=1)
+            self.assertEqual(len(notifier.messages), 3)
+            state = service.store.load()
+            self.assertEqual(state["health"]["consecutive_failures"], 3)
+
+    def test_retry_delay_backoff_and_login_cooldown(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            cfg = make_config(
+                tmp,
+                poll_interval_seconds=20,
+                max_backoff_seconds=300,
+                login_retry_seconds=300,
+            )
+            self.assertEqual(retry_delay(cfg, 1), 20)
+            self.assertEqual(retry_delay(cfg, 2), 40)
+            self.assertEqual(retry_delay(cfg, 3), 80)
+            self.assertEqual(retry_delay(cfg, 10), 300)
+            # Login failures jump straight to the fixed cooldown to avoid
+            # tripping the ONT's admin login lockout.
+            self.assertEqual(retry_delay(cfg, 1, login_failure=True), 300)
+            self.assertEqual(retry_delay(cfg, 5, login_failure=True), 300)
 
     def test_run_forever_respects_max_polls_and_lock(self):
         with tempfile.TemporaryDirectory() as tmp:

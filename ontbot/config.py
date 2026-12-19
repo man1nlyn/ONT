@@ -94,6 +94,9 @@ class Config:
 
     # Polling / state
     poll_interval_seconds: int = 20
+    login_retry_seconds: int = 300
+    max_backoff_seconds: int = 300
+    failure_alert_threshold: int = 3
     state_file: Path = Path("state/ont_bot_state.json")
     log_file: Path | None = Path("state/ont_bot.log")
     log_level: str = "INFO"
@@ -136,6 +139,9 @@ class Config:
         return {
             "router": f"{self.scheme}://{self.host}:{self.port}",
             "poll_interval_seconds": self.poll_interval_seconds,
+            "login_retry_seconds": self.login_retry_seconds,
+            "max_backoff_seconds": self.max_backoff_seconds,
+            "failure_alert_threshold": self.failure_alert_threshold,
             "wifi_only": self.wifi_only,
             "online_only": self.online_only,
             "alert_on_first_run": self.alert_on_first_run,
@@ -198,6 +204,20 @@ def load_config(
     poll_interval = _parse_int(
         get("POLL_INTERVAL_SECONDS", "20"), 20, "POLL_INTERVAL_SECONDS", minimum=2
     )
+    login_retry = _parse_int(
+        get("LOGIN_RETRY_SECONDS", "300"), 300, "LOGIN_RETRY_SECONDS", minimum=2
+    )
+    max_backoff = _parse_int(
+        get("MAX_BACKOFF_SECONDS", "300"), 300, "MAX_BACKOFF_SECONDS", minimum=2
+    )
+    if max_backoff < poll_interval:
+        raise ConfigError(
+            f"MAX_BACKOFF_SECONDS ({max_backoff}) must be >= "
+            f"POLL_INTERVAL_SECONDS ({poll_interval})"
+        )
+    failure_alert_threshold = _parse_int(
+        get("FAILURE_ALERT_THRESHOLD", "3"), 3, "FAILURE_ALERT_THRESHOLD", minimum=1
+    )
     timeout = _parse_int(get("ONT_TIMEOUT_SECONDS", "20"), 20, "ONT_TIMEOUT_SECONDS", minimum=1)
     ssl_verify = _parse_bool(get("ONT_SSL_VERIFY", "true"), True)
     wifi_only = _parse_bool(get("WIFI_ONLY", "true"), True)
@@ -252,6 +272,9 @@ def load_config(
         timeout_seconds=timeout,
         ssl_verify=ssl_verify,
         poll_interval_seconds=poll_interval,
+        login_retry_seconds=login_retry,
+        max_backoff_seconds=max_backoff,
+        failure_alert_threshold=failure_alert_threshold,
         state_file=state_file,
         log_file=log_file,
         log_level=log_level,

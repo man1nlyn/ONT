@@ -303,7 +303,14 @@ class AssociatedDeviceRecord:
 
 
 def parse_user_dev_info(text: str) -> list[UserDeviceRecord]:
-    """Parse GetLanUserDevInfo.asp response into records."""
+    """Parse GetLanUserDevInfo.asp response into records.
+
+    Raises ParseError if the response does not look like the ONT device-list
+    payload at all (e.g. an unexpected HTML/maintenance page returned with
+    HTTP 200), so an unparseable page is not mistaken for "zero clients".
+    """
+    if "USERDevice" not in text and "UserDevinfo" not in text:
+        raise ParseError("Unexpected GetLanUserDevInfo response (USERDevice data not found)")
     records: list[UserDeviceRecord] = []
     for args in parse_new_objects(text, "USERDevice"):
         if len(args) < 13:
@@ -330,7 +337,13 @@ def parse_user_dev_info(text: str) -> list[UserDeviceRecord]:
 
 
 def parse_dhcp_info(text: str) -> list[DhcpLeaseRecord]:
-    """Parse GetLanUserDhcpInfo.asp response into records."""
+    """Parse GetLanUserDhcpInfo.asp response into records.
+
+    Raises ParseError if the response does not look like the ONT DHCP-list
+    payload at all, so an unexpected page is not mistaken for "no leases".
+    """
+    if "DHCPInfo" not in text and "UserDhcpinfo" not in text:
+        raise ParseError("Unexpected GetLanUserDhcpInfo response (DHCPInfo data not found)")
     records: list[DhcpLeaseRecord] = []
     for args in parse_new_objects(text, "DHCPInfo"):
         if len(args) < 8:

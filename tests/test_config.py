@@ -21,6 +21,9 @@ class ConfigTests(unittest.TestCase):
             self.assertEqual(cfg.username, "admin")
             self.assertEqual(cfg.password, "pw")
             self.assertEqual(cfg.poll_interval_seconds, 20)
+            self.assertEqual(cfg.login_retry_seconds, 300)
+            self.assertEqual(cfg.max_backoff_seconds, 300)
+            self.assertEqual(cfg.failure_alert_threshold, 3)
             self.assertTrue(cfg.wifi_only)
             self.assertTrue(cfg.online_only)
             self.assertFalse(cfg.alert_on_first_run)
@@ -88,6 +91,15 @@ class ConfigTests(unittest.TestCase):
             with self.assertRaises(ConfigError):
                 load_config(env, environ={"ONT_USERNAME": "u", "ONT_PASSWORD": "p"})
             env = self._write_env(tmp, "NTFY_TOKEN=abc\n")
+            with self.assertRaises(ConfigError):
+                load_config(env, environ={"ONT_USERNAME": "u", "ONT_PASSWORD": "p"})
+            env = self._write_env(tmp, "POLL_INTERVAL_SECONDS=60\nMAX_BACKOFF_SECONDS=30\n")
+            with self.assertRaises(ConfigError):
+                load_config(env, environ={"ONT_USERNAME": "u", "ONT_PASSWORD": "p"})
+            env = self._write_env(tmp, "FAILURE_ALERT_THRESHOLD=0\n")
+            with self.assertRaises(ConfigError):
+                load_config(env, environ={"ONT_USERNAME": "u", "ONT_PASSWORD": "p"})
+            env = self._write_env(tmp, "LOGIN_RETRY_SECONDS=1\n")
             with self.assertRaises(ConfigError):
                 load_config(env, environ={"ONT_USERNAME": "u", "ONT_PASSWORD": "p"})
 

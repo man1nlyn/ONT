@@ -104,23 +104,51 @@ DHCP lease remaining: 15h 24m
 Detected: 2026-12-19T16:30:00+08:00
 ```
 
+## When the bot cannot log in or reach the ONT
+
+The bot never assumes the router is always reachable. Failure handling:
+
+| Scenario | Detection | Behaviour |
+|---|---|---|
+| Wrong/rejected credentials (password changed, account locked) | `POST /login.cgi` returns no `sid=` cookie (`LoginRejected`) | **One** login attempt per poll (the second data endpoint never retries the login), immediate health alert, then retries every `LOGIN_RETRY_SECONDS` (default 300s) to avoid tripping the ONT's admin lockout. |
+| Unexpected login page / redirect / firmware change | `GET /` non-200 or missing `GetRandCnt()` token (`LoginPageError`) | Same as above: one attempt per poll, immediate alert, fixed login cooldown. |
+| Router unreachable / timeout / connection reset | Transport `OntError` | Existing state is untouched, health streak increments; exponential backoff from `POLL_INTERVAL_SECONDS` up to `MAX_BACKOFF_SECONDS`; alert after `FAILURE_ALERT_THRESHOLD` consecutive failures (default 3). |
+| One data endpoint fails or returns an unexpected page | Parse/page validation error on that endpoint | The other endpoint is still used; if both fail it is treated as a failed poll. Unexpected HTTP 200 pages are **not** mistaken for “zero clients”. |
+| Recovery | Any subsequent successful poll | Failure streak resets; if an outage alert was sent, a single **“ONT bot recovered”** notification is delivered. |
+
+Health alerts go through the same notification channels and per-channel outbox,
+so a login failure can trigger a Windows toast/Telegram alert even though the
+router is unreachable. Pending notifications from before the outage are also
+retried on every failed poll, not only after the router comes back. Nothing is
+lost: known clients stay in state, and a new-client lease observed after
+recovery is still detected as new.
+
+Inspect health without contacting the router:
+
+```powershell
+python -m ontbot status   # shows consecutive_failures, failing_since, failure_alerted, recovered_at, last_error
+```
+
+`python -m ontbot once` records a failed poll in state the same way and returns
+exit code `1`. `python -m ontbot once --dry-run` does not modify state.
+
 ## Project layout
 
 ```text
 ontbot/
   __main__.py     CLI: run, once [--dry-run], test-notify, status
-  client.py       Read-only ONT HTTP client (login, session retry, GET data)
+  client.py       Read-only ONT HTTP client (single-attempt login, session retry, error types)
   config.py       .env + environment configuration loader
   detector.py     Merge device/DHCP records, filter Wi-Fi DHCP clients, detect changes
   notifier.py     Message formatting + console/Windows/Telegram/Discord/ntfy/webhook channels
-  parsers.py      Safe parser for the ONT's JavaScript-like data output
-  runner.py       Poll loop, retry outbox, single-instance lock, error recording
+  parsers.py      Safe parser for the ONT's JavaScript-like data output + payload validation
+  runner.py       Poll loop, backoff, health alerts/recovery, outbox retry, instance lock
   state.py        Atomic JSON state store with corrupt-file quarantine
 scripts/
   install_task.ps1    Register a Windows Task Scheduler job at logon
   uninstall_task.ps1  Remove the scheduled task
   run_bot.cmd         Run in the foreground
-tests/            Unit tests (56 tests, stdlib unittest, no network)
+tests/            Unit tests (70 tests, stdlib unittest, no network)
 .env.example      Example configuration (copy to .env)
 ```
 
@@ -197,7 +225,10 @@ against the `.env` directory.
 | `ONT_TIMEOUT_SECONDS` | `20` | Router HTTP timeout. |
 | `ONT_SSL_VERIFY` | `true` | Verify TLS certificates when `ONT_SCHEME=https`. |
 | `POLL_INTERVAL_SECONDS` | `20` | Polling interval (minimum 2). |
-| `STATE_FILE` | `state/ont_bot_state.json` | Known devices, pending alerts, stats. |
+| `LOGIN_RETRY_SECONDS` | `300` | Cooldown after a login failure (`LoginError`); one login attempt per poll, so failed credentials do not hammer the ONT admin login (minimum 2). |
+| `MAX_BACKOFF_SECONDS` | `300` | Cap for exponential retry backoff after network/poll failures (must be >= `POLL_INTERVAL_SECONDS`). |
+| `FAILURE_ALERT_THRESHOLD` | `3` | Consecutive non-login poll failures before a health notification is queued (minimum 1). Login failures alert on the first failure. |
+| `STATE_FILE` | `state/ont_bot_state.json` | Known devices, pending alerts, stats, health. |
 | `LOG_FILE` | `state/ont_bot.log` | Rotating log (1 MB x 3); empty disables the file. |
 | `LOG_LEVEL` | `INFO` | `DEBUG`, `INFO`, `WARNING`, `ERROR`. |
 | `WIFI_ONLY` | `true` | Only Wi-Fi clients are eligible. |
@@ -242,12 +273,16 @@ python -m ontbot [--env-file PATH] status
 python -m unittest discover -s tests -t . -v
 ```
 
-The tests cover parsing (including JS escapes and hostile hostnames), client
-filtering, first-run seeding (online and offline), join alerts for offline and
-lease-only clients, known-client IP changes while online/offline, state
-persistence, v1→v2 migration and corrupt-file recovery, configuration
-validation, every notification payload format, per-channel failure/retry
-behavior, and the instance lock.
+The tests cover parsing (including JS escapes, hostile hostnames, empty valid
+payloads and unexpected pages), login failure classification and single-attempt
+login (wrong credentials, missing token, HTTP error, transport error, expired
+session re-auth, failed mid-poll re-auth), client filtering, first-run seeding
+(online and offline), join alerts for offline and lease-only clients,
+known-client IP changes while online/offline, state persistence, v1→v2
+migration and corrupt-file recovery, configuration validation, every
+notification payload format, per-channel failure/retry behavior, health
+alerts/recovery, failure backoff, pending-outbox delivery during router
+outages, and the instance lock.
 
 ## Security notes
 

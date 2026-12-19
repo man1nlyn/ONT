@@ -25,6 +25,14 @@ class LoginError(OntError):
     """Raised when login fails or the session cookie is missing."""
 
 
+class LoginRejected(LoginError):
+    """The ONT refused the supplied credentials (no session cookie issued)."""
+
+
+class LoginPageError(LoginError):
+    """The login page or login flow did not look like the expected Huawei UI."""
+
+
 class OntClient:
     """Small stateful client for the ONT's authenticated web endpoints."""
 
@@ -56,6 +64,10 @@ class OntClient:
         self.ssl_verify = ssl_verify
         self._conn: http.client.HTTPConnection | None = None
         self._cookie: str | None = None
+        # Set when a login attempt fails during the current poll so the second
+        # data endpoint does not trigger another failed login (which could
+        # count toward the ONT's admin login lockout).
+        self._login_failure: LoginError | None = None
 
     # ------------------------------------------------------------------ HTTP
     def _connect(self) -> None:
@@ -127,54 +139,68 @@ class OntClient:
 
     # ----------------------------------------------------------------- login
     def login(self) -> None:
-        """Log in and store the session cookie required by data endpoints."""
-        status, _, data = self._raw_request(
-            "GET", "/", include_session_cookie=False, cookie=None
-        )
-        text = data.decode("utf-8", errors="ignore")
-        if status != 200:
-            raise LoginError(f"Login page returned HTTP {status}")
-        match = self._LOGIN_TOKEN_RE.search(text)
-        if not match:
-            raise LoginError("Could not find GetRandCnt() login token on login page")
-        login_token = match.group(1)
+        """Log in and store the session cookie required by data endpoints.
 
-        body_cookie = f"Cookie=body:Language:{self.language}:id=-1"
-        password_b64 = base64.b64encode(self.password.encode("utf-8")).decode("ascii")
-        body = urllib.parse.urlencode(
-            {
-                "UserName": self.username,
-                "PassWord": password_b64,
-                "x.X_HW_Token": login_token,
-            }
-        )
-        status, headers, data = self._raw_request(
-            "POST",
-            "/login.cgi",
-            body=body,
-            headers={
-                "Content-Type": "application/x-www-form-urlencoded",
-                "Origin": self._origin(),
-                "Cookie": body_cookie,
-            },
-            cookie=body_cookie,
-            include_session_cookie=False,
-        )
-        if status != 200:
-            raise LoginError(f"Login request returned HTTP {status}")
-
-        session_cookie: str | None = None
-        for name, value in headers:
-            if name.lower() == "set-cookie":
-                first = value.split(";", 1)[0].strip()
-                if first.startswith("Cookie=") and "sid=" in first:
-                    session_cookie = first
-                    break
-        if not session_cookie:
-            raise LoginError(
-                "Login did not return a session cookie (check ONT_USERNAME/ONT_PASSWORD)"
+        Any failure is remembered in ``_login_failure`` for the rest of the
+        current poll so the second data endpoint does not make another login
+        attempt with the same rejected credentials.
+        """
+        try:
+            status, _, data = self._raw_request(
+                "GET", "/", include_session_cookie=False, cookie=None
             )
+            text = data.decode("utf-8", errors="ignore")
+            if status != 200:
+                raise LoginPageError(f"Login page returned HTTP {status}")
+            match = self._LOGIN_TOKEN_RE.search(text)
+            if not match:
+                raise LoginPageError(
+                    "Could not find GetRandCnt() login token on login page "
+                    "(unexpected page, redirect or firmware?)"
+                )
+            login_token = match.group(1)
+
+            body_cookie = f"Cookie=body:Language:{self.language}:id=-1"
+            password_b64 = base64.b64encode(self.password.encode("utf-8")).decode("ascii")
+            body = urllib.parse.urlencode(
+                {
+                    "UserName": self.username,
+                    "PassWord": password_b64,
+                    "x.X_HW_Token": login_token,
+                }
+            )
+            status, headers, data = self._raw_request(
+                "POST",
+                "/login.cgi",
+                body=body,
+                headers={
+                    "Content-Type": "application/x-www-form-urlencoded",
+                    "Origin": self._origin(),
+                    "Cookie": body_cookie,
+                },
+                cookie=body_cookie,
+                include_session_cookie=False,
+            )
+            if status != 200:
+                raise LoginError(f"Login request returned HTTP {status}")
+
+            session_cookie: str | None = None
+            for name, value in headers:
+                if name.lower() == "set-cookie":
+                    first = value.split(";", 1)[0].strip()
+                    if first.startswith("Cookie=") and "sid=" in first:
+                        session_cookie = first
+                        break
+            if not session_cookie:
+                raise LoginRejected(
+                    "Login was refused: no session cookie "
+                    "(check ONT_USERNAME/ONT_PASSWORD, or the admin account may be locked)"
+                )
+        except LoginError as exc:
+            self._login_failure = exc
+            raise
         self._cookie = session_cookie
+        self._login_failure = None
 
     def ensure_login(self) -> None:
         if not self._cookie:
@@ -201,6 +227,10 @@ class OntClient:
         text = data.decode("utf-8", errors="replace").lstrip("\ufeff")
         if status != 200 or self._looks_like_login_html(text):
             # Session likely expired; re-authenticate and retry exactly once.
+            # If a login already failed earlier in this poll, do not send
+            # another login attempt for the second endpoint.
+            if self._login_failure is not None:
+                raise self._login_failure
             self.login()
             status, _, data = self._raw_request("GET", path)
             text = data.decode("utf-8", errors="replace").lstrip("\ufeff")
@@ -224,6 +254,12 @@ class OntClient:
         device_ok = False
         dhcp_ok = False
         errors: list[str] = []
+        self._login_failure = None
+
+        # Authenticate once up front. A failed login makes both data endpoints
+        # fail, so raise the specific error immediately instead of trying to
+        # log in again for each endpoint.
+        self.ensure_login()
 
         try:
             devices = parse_user_dev_info(self.get_data(self.DEV_INFO_PATH))
@@ -237,6 +273,10 @@ class OntClient:
         except (OntError, ParseError, OSError) as exc:
             errors.append(f"DHCP info: {exc}")
 
+        if self._login_failure is not None:
+            # Preserve LoginError classification for backoff/alerting even if
+            # the failure happened while re-authenticating mid-poll.
+            raise self._login_failure
         if not device_ok and not dhcp_ok:
             raise OntError("Both client data endpoints failed: " + "; ".join(errors))
         return devices, leases, device_ok, dhcp_ok

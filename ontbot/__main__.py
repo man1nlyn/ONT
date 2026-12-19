@@ -163,6 +163,10 @@ def cmd_once(config: Config, dry_run: bool) -> int:
     try:
         result = service.poll_once()
     except (OntError, OSError) as exc:
+        # Record health/stats and notify if this is a login/credential failure
+        # (or a configured failure threshold is reached); also retry any
+        # notification that was already pending before the router failed.
+        service.handle_poll_failure(exc)
         print(f"ONT request failed: {exc}", file=sys.stderr)
         return 1
     finally:
@@ -201,6 +205,7 @@ def cmd_status(config: Config) -> int:
         print(f"  {key}: {value}")
     state = StateStore(config.state_file).load()
     stats = state.get("stats", {})
+    health = state.get("health", {}) or {}
     print("\nState")
     print(f"  file: {config.state_file}")
     print(f"  initialized: {state.get('initialized')}")
@@ -208,6 +213,10 @@ def cmd_status(config: Config) -> int:
     print(f"  last_poll_at: {stats.get('last_poll_at')}")
     print(f"  last_success_at: {stats.get('last_success_at')}")
     print(f"  last_error: {stats.get('last_error')}")
+    print(f"  consecutive_failures: {health.get('consecutive_failures', 0)}")
+    print(f"  failing_since: {health.get('failing_since')}")
+    print(f"  failure_alerted: {health.get('failure_alerted', False)}")
+    print(f"  recovered_at: {health.get('recovered_at')}")
     print(f"  known devices: {len(state.get('known', {}))}")
     print(f"  pending notifications: {len(state.get('pending', []))}")
     known = sorted(
@@ -241,9 +250,10 @@ def cmd_status(config: Config) -> int:
         for event in pending:
             channels = event.get("pending_channels")
             channels_text = f" channels={','.join(channels)}" if channels else ""
+            target = event.get("mac") or event.get("event_type") or "-"
             print(
                 f"  {event.get('detected_at')} {event.get('event_type')} "
-                f"{event.get('mac')} attempts={event.get('attempts', 0)}{channels_text}"
+                f"{target} attempts={event.get('attempts', 0)}{channels_text}"
             )
     return 0
 

@@ -28,7 +28,14 @@ from dataclasses import dataclass, field
 from typing import Any, Callable, Iterable
 
 from .config import Config
-from .detector import EVENT_IP_CHANGE, EVENT_JOIN, EVENT_TEST, STATUS_ONLINE
+from .detector import (
+    EVENT_IP_CHANGE,
+    EVENT_JOIN,
+    EVENT_POLL_FAILURE,
+    EVENT_POLL_RECOVERED,
+    EVENT_TEST,
+    STATUS_ONLINE,
+)
 
 LOG = logging.getLogger("ontbot.notifier")
 
@@ -93,6 +100,36 @@ def format_event(event: dict[str, Any]) -> tuple[str, str]:
         title = "ONT bot test notification"
         body = _clean(event.get("message"), "Notifications are configured correctly.", limit=500)
         return title, body
+
+    if event_type == EVENT_POLL_FAILURE:
+        category = str(event.get("category") or "connection")
+        if category == "login":
+            title = "ONT bot cannot log in to the router"
+        else:
+            title = "ONT bot cannot reach the router"
+        lines = [f"Reason: {_clean(event.get('reason'), 'unknown error', 240)}"]
+        failures = _clean(event.get("failures"), "", 20)
+        if failures:
+            lines.append(f"Consecutive failed polls: {failures}")
+        detected_at = _clean(event.get("detected_at"), limit=40)
+        if detected_at:
+            lines.append(f"Detected: {detected_at}")
+        lines.append("The bot keeps retrying in the background and will notify when it recovers.")
+        return title, "\n".join(lines)
+
+    if event_type == EVENT_POLL_RECOVERED:
+        title = "ONT bot recovered"
+        lines = ["The ONT bot can log in and poll the router again."]
+        failures = _clean(event.get("failures"), "", 20)
+        if failures:
+            lines.append(f"Consecutive failed polls before recovery: {failures}")
+        failing_since = _clean(event.get("failing_since"), "", 40)
+        if failing_since:
+            lines.append(f"Failing since: {failing_since}")
+        detected_at = _clean(event.get("detected_at"), limit=40)
+        if detected_at:
+            lines.append(f"Recovered at: {detected_at}")
+        return title, "\n".join(lines)
 
     if event_type == EVENT_IP_CHANGE:
         title = "Wi-Fi client IP address changed"
