@@ -158,6 +158,19 @@ class ChannelTests(unittest.TestCase):
         self.assertEqual(data["event"]["mac"], SAMPLE_EVENT["mac"])
         self.assertEqual(data["text"], "Hello\nWorld")
 
+    @mock.patch("ontbot.notifier._http_post", return_value=204)
+    def test_channel_subset_limits_delivery(self, post):
+        cfg = make_config(
+            console_notify=True,
+            discord_webhook_url="https://discord.example/webhook",
+        )
+        notifier = Notifier(cfg)
+        self.assertEqual(notifier.channel_names, ["console", "discord"])
+        report = notifier.notify("Hello", "World", SAMPLE_EVENT, channels=["discord"])
+        self.assertEqual([r.channel for r in report.results], ["discord"])
+        self.assertTrue(report.ok)
+        post.assert_called_once()
+
     def test_channel_failure_does_not_leak_url_and_other_channels_still_run(self):
         cfg = make_config(
             console_notify=True,

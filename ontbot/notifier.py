@@ -25,7 +25,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 from dataclasses import dataclass, field
-from typing import Any, Callable
+from typing import Any, Callable, Iterable
 
 from .config import Config
 from .detector import EVENT_IP_CHANGE, EVENT_JOIN, EVENT_TEST, STATUS_ONLINE
@@ -197,9 +197,24 @@ class Notifier:
         if cfg.webhook_url:
             self._senders.append(("webhook", self._send_webhook))
 
-    def notify(self, title: str, body: str, event: dict[str, Any]) -> DeliveryReport:
+    def notify(
+        self,
+        title: str,
+        body: str,
+        event: dict[str, Any],
+        channels: Iterable[str] | None = None,
+    ) -> DeliveryReport:
+        """Deliver to all configured channels, or only the named subset.
+
+        Restricting ``channels`` lets the outbox retry only the channels that
+        failed for an earlier event without re-sending it to channels that
+        already succeeded.
+        """
         report = DeliveryReport()
+        selected = None if channels is None else set(channels)
         for name, sender in self._senders:
+            if selected is not None and name not in selected:
+                continue
             try:
                 sender(title, body, event)
                 report.results.append(DeliveryResult(name, True))

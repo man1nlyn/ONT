@@ -63,10 +63,11 @@ def make_lease(
 
 
 NOW = datetime(2026, 12, 19, 16, 30, 0, tzinfo=timezone.utc)
+LATER = datetime(2026, 12, 19, 16, 35, 0, tzinfo=timezone.utc)
 
 
 class BuildClientsTests(unittest.TestCase):
-    def test_merges_and_filters_wifi_dhcp_online(self):
+    def test_merges_and_filters_wifi_dhcp_clients_with_online_metadata(self):
         devices = [
             make_device("aa:aa:aa:aa:aa:01", ip="192.168.100.50", hostname="pixel"),
             make_device("aa:aa:aa:aa:aa:02", ip="192.168.100.51", port_type="ETH", port="LAN1"),
@@ -78,18 +79,34 @@ class BuildClientsTests(unittest.TestCase):
             make_lease("aa:aa:aa:aa:aa:02", ip="192.168.100.51", iface="Ethernet"),
             make_lease("aa:aa:aa:aa:aa:03", ip="192.168.100.52"),
             make_lease("aa:aa:aa:aa:aa:04", ip="192.168.100.53", source="Static"),
+            # Lease present before the device inventory lists the client.
             make_lease("aa:aa:aa:aa:aa:05", ip="192.168.100.54"),
         ]
         clients = build_wifi_clients(devices, leases)
-        self.assertEqual([c.mac for c in clients], ["aa:aa:aa:aa:aa:01"])
+        # Ethernet and Static clients are excluded; offline and lease-only
+        # Wi-Fi DHCP clients are kept with their online metadata.
+        self.assertEqual(
+            [c.mac for c in clients],
+            ["aa:aa:aa:aa:aa:01", "aa:aa:aa:aa:aa:03", "aa:aa:aa:aa:aa:05"],
+        )
 
-        client = clients[0]
-        self.assertEqual(client.ip, "192.168.100.50")
-        self.assertEqual(client.hostname, "pixel")  # device hostname preferred
-        self.assertEqual(client.ssid, "SSID1")
-        self.assertEqual(client.vendor, "android-dhcp-15")
-        self.assertEqual(client.lease_remaining_seconds, 3600)
-        self.assertEqual(client.status, "Online")
+        online = clients[0]
+        self.assertEqual(online.ip, "192.168.100.50")
+        self.assertEqual(online.hostname, "pixel")  # device hostname preferred
+        self.assertEqual(online.ssid, "SSID1")
+        self.assertEqual(online.vendor, "android-dhcp-15")
+        self.assertEqual(online.lease_remaining_seconds, 3600)
+        self.assertEqual(online.status, "Online")
+        self.assertTrue(online.is_online)
+
+        offline = clients[1]
+        self.assertEqual(offline.status, "Offline")
+        self.assertFalse(offline.is_online)
+
+        lease_only = clients[2]
+        self.assertEqual(lease_only.status, "")
+        self.assertFalse(lease_only.is_online)
+        self.assertEqual(lease_only.ssid, "802.11")
 
     def test_wifi_only_false_includes_ethernet(self):
         devices = [
@@ -103,17 +120,17 @@ class BuildClientsTests(unittest.TestCase):
         clients = build_wifi_clients(devices, leases, wifi_only=False)
         self.assertEqual([c.mac for c in clients], ["aa:aa:aa:aa:aa:01", "aa:aa:aa:aa:aa:02"])
 
-    def test_online_only_false_includes_offline(self):
+    def test_offline_clients_are_built_with_offline_status(self):
         devices = [make_device("aa:aa:aa:aa:aa:01", status="Offline")]
         leases = [make_lease("aa:aa:aa:aa:aa:01")]
-        self.assertEqual(build_wifi_clients(devices, leases), [])
-        clients = build_wifi_clients(devices, leases, online_only=False)
+        clients = build_wifi_clients(devices, leases)
         self.assertEqual(len(clients), 1)
         self.assertEqual(clients[0].status, "Offline")
+        self.assertFalse(clients[0].is_online)
 
     def test_lease_only_when_device_inventory_unavailable(self):
         leases = [make_lease("aa:aa:aa:aa:aa:01")]
-        clients = build_wifi_clients(None, leases, online_only=True)
+        clients = build_wifi_clients(None, leases)
         self.assertEqual(len(clients), 1)
         self.assertEqual(clients[0].ssid, "802.11")
         self.assertEqual(clients[0].status, "")
@@ -138,11 +155,14 @@ class BuildClientsTests(unittest.TestCase):
 
 
 class ApplySnapshotTests(unittest.TestCase):
-    def _client(self, mac="aa:aa:aa:aa:aa:01", ip="192.168.100.50"):
+    def _client(self, mac="aa:aa:aa:aa:aa:01", ip="192.168.100.50", status="Online"):
         return build_wifi_clients(
-            [make_device(mac, ip=ip)],
+            [make_device(mac, ip=ip, status=status)],
             [make_lease(mac, ip=ip)],
         )
+
+    def _lease_only_client(self, mac="aa:aa:aa:aa:aa:07", ip="192.168.100.70"):
+        return build_wifi_clients(None, [make_lease(mac, ip=ip)])
 
     def test_first_run_seeds_without_alert(self):
         state = new_state()
@@ -184,6 +204,116 @@ class ApplySnapshotTests(unittest.TestCase):
         self.assertEqual(result2.new_macs, [])
         self.assertEqual(len(state["pending"]), 1)
 
+    def test_first_run_seeds_all_offline_clients_silently(self):
+        state = new_state()
+        clients = self._client("aa:aa:aa:aa:aa:01") + self._client(
+            "aa:aa:aa:aa:aa:02", ip="192.168.100.51", status="Offline"
+        )
+        result = apply_snapshot(state, clients, now=NOW, alert_on_first_run=False)
+        self.assertTrue(result.first_run)
+        self.assertEqual(result.new_macs, [])
+        self.assertEqual(
+            sorted(result.seeded_macs), ["aa:aa:aa:aa:aa:01", "aa:aa:aa:aa:aa:02"]
+        )
+        self.assertEqual(state["pending"], [])
+        self.assertEqual(len(state["known"]), 2)
+
+    def test_new_offline_client_after_initialization_alerts(self):
+        state = new_state()
+        apply_snapshot(state, self._client(), now=NOW)
+        # Guest connected, got a lease via DHCP, and already went offline
+        # before the poll; the join alert must still fire.
+        clients = self._client() + self._client(
+            "aa:aa:aa:aa:aa:09", ip="192.168.100.99", status="Offline"
+        )
+        result = apply_snapshot(state, clients, now=LATER, online_only=True)
+        self.assertEqual(result.new_macs, ["aa:aa:aa:aa:aa:09"])
+        self.assertEqual(len(state["pending"]), 1)
+        event = state["pending"][0]
+        self.assertEqual(event["event_type"], EVENT_JOIN)
+        self.assertEqual(event["ip"], "192.168.100.99")
+        record = state["known"]["aa:aa:aa:aa:aa:09"]
+        self.assertFalse(record["notified"])
+        self.assertEqual(record["status"], "Offline")
+
+    def test_new_lease_only_client_alerts_when_inventory_lags(self):
+        state = new_state()
+        apply_snapshot(state, self._client(), now=NOW)
+        clients = self._client() + self._lease_only_client()
+        result = apply_snapshot(state, clients, now=LATER, online_only=True)
+        self.assertEqual(result.new_macs, ["aa:aa:aa:aa:aa:07"])
+        self.assertEqual(state["pending"][0]["ip"], "192.168.100.70")
+
+    def test_first_run_alert_on_offline_respects_online_only(self):
+        offline_clients = self._client(
+            "aa:aa:aa:aa:aa:02", ip="192.168.100.51", status="Offline"
+        )
+        online_clients = self._client("aa:aa:aa:aa:aa:01")
+        clients = online_clients + offline_clients
+
+        state_online = new_state()
+        res = apply_snapshot(
+            state_online, clients, now=NOW, alert_on_first_run=True, online_only=True
+        )
+        self.assertEqual(res.new_macs, ["aa:aa:aa:aa:aa:01"])
+        self.assertEqual(res.seeded_macs, ["aa:aa:aa:aa:aa:02"])
+        self.assertEqual(len(state_online["pending"]), 1)
+
+        state_all = new_state()
+        res_all = apply_snapshot(
+            state_all, clients, now=NOW, alert_on_first_run=True, online_only=False
+        )
+        self.assertEqual(sorted(res_all.new_macs), ["aa:aa:aa:aa:aa:01", "aa:aa:aa:aa:aa:02"])
+        self.assertEqual(res_all.seeded_macs, [])
+
+    def test_known_offline_client_waits_for_online_before_ip_change(self):
+        state = new_state()
+        apply_snapshot(state, self._client(ip="192.168.100.50"), now=NOW)
+        first_seen = state["known"]["aa:aa:aa:aa:aa:01"]["last_seen"]
+
+        # Cached offline lease shows a new IP; it must not overwrite the known
+        # IP or last_seen while the device is offline.
+        offline = self._client(ip="192.168.100.77", status="Offline")
+        result_offline = apply_snapshot(
+            state, offline, now=LATER, notify_on_ip_change=True, online_only=True
+        )
+        self.assertEqual(result_offline.ip_changed, [])
+        self.assertEqual(state["pending"], [])
+        record = state["known"]["aa:aa:aa:aa:aa:01"]
+        self.assertEqual(record["ip"], "192.168.100.50")
+        self.assertEqual(record["status"], "Offline")
+        self.assertEqual(record["last_seen"], first_seen)
+
+        # When it returns online with the new IP, the IP-change alert fires.
+        online_again = self._client(ip="192.168.100.77", status="Online")
+        result_online = apply_snapshot(
+            state, online_again, now=LATER, notify_on_ip_change=True, online_only=True
+        )
+        self.assertEqual(
+            result_online.ip_changed,
+            [("aa:aa:aa:aa:aa:01", "192.168.100.50", "192.168.100.77")],
+        )
+        self.assertEqual(len(state["pending"]), 1)
+        self.assertEqual(state["pending"][0]["event_type"], EVENT_IP_CHANGE)
+        self.assertEqual(state["pending"][0]["previous_ip"], "192.168.100.50")
+        self.assertEqual(state["known"]["aa:aa:aa:aa:aa:01"]["ip"], "192.168.100.77")
+
+    def test_offline_known_client_ip_changes_when_online_only_disabled(self):
+        state = new_state()
+        apply_snapshot(state, self._client(ip="192.168.100.50"), now=NOW)
+        offline = self._client(ip="192.168.100.77", status="Offline")
+        result = apply_snapshot(
+            state,
+            offline,
+            now=LATER,
+            notify_on_ip_change=True,
+            online_only=False,
+        )
+        self.assertEqual(
+            result.ip_changed,
+            [("aa:aa:aa:aa:aa:01", "192.168.100.50", "192.168.100.77")],
+        )
+
     def test_ip_change_event_optional(self):
         state = new_state()
         apply_snapshot(state, self._client(), now=NOW)
@@ -221,6 +351,36 @@ class StateStoreTests(unittest.TestCase):
             self.assertEqual(loaded["known"]["aa:aa:aa:aa:aa:01"]["mac"], "aa:aa:aa:aa:aa:01")
             self.assertEqual([p.name for p in path.parent.iterdir()], ["state.json"])
             json.loads(path.read_text(encoding="utf-8"))
+
+    def test_v1_state_is_migrated_and_rebaselined(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "state.json"
+            path.write_text(
+                json.dumps(
+                    {
+                        "version": 1,
+                        "initialized": True,
+                        "known": {"aa:aa:aa:aa:aa:01": {"mac": "aa:aa:aa:aa:aa:01"}},
+                        "pending": [],
+                        "stats": {"polls": 7},
+                    }
+                ),
+                encoding="utf-8",
+            )
+            state = StateStore(path).load()
+            self.assertEqual(state["version"], 2)
+            self.assertFalse(state["initialized"])  # re-baseline on next poll
+            self.assertIn("aa:aa:aa:aa:aa:01", state["known"])
+            self.assertEqual(state["stats"]["polls"], 7)
+
+    def test_v2_state_stays_initialized(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "state.json"
+            store = StateStore(path)
+            state = new_state()
+            state["initialized"] = True
+            store.save(state)
+            self.assertTrue(store.load()["initialized"])
 
     def test_corrupt_state_is_quarantined(self):
         with tempfile.TemporaryDirectory() as tmp:

@@ -137,7 +137,6 @@ class OntBotService:
             devices if dev_ok else None,
             leases if dhcp_ok else None,
             wifi_only=self.config.wifi_only,
-            online_only=self.config.online_only,
         )
         return clients, dev_ok, dhcp_ok
 
@@ -154,6 +153,7 @@ class OntBotService:
             now=now,
             alert_on_first_run=self.config.alert_on_first_run,
             notify_on_ip_change=self.config.notify_on_ip_change,
+            online_only=self.config.online_only,
         )
         stats = state.setdefault("stats", {})
         stats["polls"] = int(stats.get("polls") or 0) + 1
@@ -207,24 +207,39 @@ class OntBotService:
         stamp = _stamp(now)
         delivered: list[DeliveryResult] = []
         remaining: list[dict[str, Any]] = []
+        configured = list(self.notifier.channel_names)
+        configured_set = set(configured)
         for event in pending:
-            title, body = format_event(event)
-            report = self.notifier.notify(title, body, event)
-            delivered.extend(report.results)
-            if report.ok:
-                mac = str(event.get("mac") or "")
-                record = state.get("known", {}).get(mac)
-                if isinstance(record, dict):
-                    record["notified"] = True
-                    record["last_notified_at"] = stamp
+            # Per-channel outbox: an event records which channels still need
+            # delivery. Successful channels are never re-sent on retry, and
+            # channels that have since been disabled are dropped silently.
+            stored = event.get("pending_channels")
+            if isinstance(stored, list):
+                channels = [c for c in stored if c in configured_set]
             else:
+                channels = list(configured)
+
+            if not channels:
+                self._mark_delivered(state, str(event.get("mac") or ""), stamp)
+                continue
+
+            title, body = format_event(event)
+            report = self.notifier.notify(title, body, event, channels=channels)
+            delivered.extend(report.results)
+            succeeded = {r.channel for r in report.results if r.ok}
+            still_pending = [c for c in channels if c not in succeeded]
+            if not still_pending:
+                self._mark_delivered(state, str(event.get("mac") or ""), stamp)
+            else:
+                event["pending_channels"] = still_pending
                 event["attempts"] = int(event.get("attempts") or 0) + 1
                 event["last_attempt_at"] = stamp
                 remaining.append(event)
                 LOG.warning(
-                    "Notification for %s could not be delivered (attempt %d); "
+                    "Notification for %s still pending on channel(s) %s (attempt %d); "
                     "it will be retried on the next poll.",
                     event.get("mac") or "unknown device",
+                    ", ".join(still_pending),
                     event["attempts"],
                 )
 
@@ -232,6 +247,13 @@ class OntBotService:
         state["updated_at"] = stamp
         self.store.save(state)
         return delivered, len(remaining)
+
+    @staticmethod
+    def _mark_delivered(state: dict[str, Any], mac: str, stamp: str) -> None:
+        record = state.get("known", {}).get(mac)
+        if isinstance(record, dict):
+            record["notified"] = True
+            record["last_notified_at"] = stamp
 
     # ---------------------------------------------------------------- errors
     def record_error(self, exc: BaseException) -> None:

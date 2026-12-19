@@ -15,7 +15,7 @@ from .client import OntClient, OntError
 from .config import Config, ConfigError, load_config
 from .detector import WifiClient
 from .notifier import Notifier, format_duration
-from .runner import OntBotService
+from .runner import InstanceLock, OntBotService
 from .state import StateStore
 
 LOG = logging.getLogger("ontbot")
@@ -136,8 +136,11 @@ def cmd_once(config: Config, dry_run: bool) -> int:
         def _status(c: WifiClient) -> str:
             if c.mac in known:
                 return "KNOWN"
-            if first_run and not config.alert_on_first_run:
-                return "NEW (would seed)"
+            if first_run:
+                if not config.alert_on_first_run:
+                    return "NEW (would seed)"
+                if config.online_only and not c.is_online:
+                    return "NEW (would seed offline)"
             return "NEW (would alert)"
 
         rows = _client_rows(clients, _status)
@@ -148,6 +151,14 @@ def cmd_once(config: Config, dry_run: bool) -> int:
             print("  (none)")
         return 0
 
+    lock = InstanceLock(str(config.state_file) + ".lock")
+    if not lock.acquire():
+        print(
+            "Another ONT bot instance is already running (lock file "
+            f"{lock.path}). Use 'status' or 'once --dry-run' for diagnostics.",
+            file=sys.stderr,
+        )
+        return 1
     service = OntBotService(config)
     try:
         result = service.poll_once()
@@ -156,6 +167,7 @@ def cmd_once(config: Config, dry_run: bool) -> int:
         return 1
     finally:
         service.client.close()
+        lock.release()
     det = result.detection
     print(
         f"Poll complete: {len(result.clients)} eligible Wi-Fi DHCP client(s); "
@@ -214,18 +226,24 @@ def cmd_status(config: Config) -> int:
                     str(r.get("ip") or "-"),
                     str(r.get("hostname") or "(unknown)"),
                     str(r.get("ssid") or r.get("port") or "-"),
+                    str(r.get("status") or "-"),
                     "yes" if r.get("notified") else "no",
                 ]
             )
         print("\nKnown Wi-Fi DHCP clients (most recently first seen first)")
-        _print_table(["First seen", "Last seen", "MAC", "IP", "Hostname", "Wi-Fi", "Notified"], rows)
+        _print_table(
+            ["First seen", "Last seen", "MAC", "IP", "Hostname", "Wi-Fi", "Status", "Notified"],
+            rows,
+        )
     pending = state.get("pending", [])
     if pending:
         print("\nPending notifications (will be retried)")
         for event in pending:
+            channels = event.get("pending_channels")
+            channels_text = f" channels={','.join(channels)}" if channels else ""
             print(
                 f"  {event.get('detected_at')} {event.get('event_type')} "
-                f"{event.get('mac')} attempts={event.get('attempts', 0)}"
+                f"{event.get('mac')} attempts={event.get('attempts', 0)}{channels_text}"
             )
     return 0
 

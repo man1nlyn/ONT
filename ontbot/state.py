@@ -21,7 +21,7 @@ from typing import Any
 
 LOG = logging.getLogger("ontbot.state")
 
-STATE_VERSION = 1
+STATE_VERSION = 2
 
 
 def new_state() -> dict[str, Any]:
@@ -44,6 +44,11 @@ def new_state() -> dict[str, Any]:
 def _normalize_state(data: Any) -> dict[str, Any]:
     if not isinstance(data, dict):
         raise ValueError("state root is not an object")
+    try:
+        incoming_version = int(data.get("version") or 1)
+    except (TypeError, ValueError):
+        incoming_version = 1
+
     state = new_state()
     state["version"] = STATE_VERSION
     state["initialized"] = bool(data.get("initialized", False))
@@ -57,6 +62,18 @@ def _normalize_state(data: Any) -> dict[str, Any]:
     stats = data.get("stats")
     if isinstance(stats, dict):
         state["stats"].update(stats)
+
+    if incoming_version < STATE_VERSION:
+        # v1 states only recorded online clients and had no per-channel outbox.
+        # Re-baseline once (initialized=False): the next poll silently seeds any
+        # cached offline Wi-Fi leases that v1 skipped, preventing a burst of
+        # false "new client" alerts under the lease-first join policy.
+        state["initialized"] = False
+        LOG.info(
+            "Migrated state from version %d to %d; baseline will be refreshed on the next poll",
+            incoming_version,
+            STATE_VERSION,
+        )
     return state
 
 

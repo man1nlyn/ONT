@@ -42,13 +42,21 @@ class FakeClient:
 
 
 class FakeNotifier:
-    def __init__(self, ok=True):
-        self.ok = ok
+    def __init__(self, channel_names=("fake",), failing=()):
+        self.channel_names = list(channel_names)
+        self.failing = set(failing)
         self.messages = []
+        self.calls = []
 
-    def notify(self, title, body, event):
+    def notify(self, title, body, event, channels=None):
+        selected = list(self.channel_names if channels is None else channels)
+        self.calls.append(selected)
         self.messages.append((title, body, event))
-        return DeliveryReport([DeliveryResult("fake", self.ok, "" if self.ok else "boom")])
+        results = []
+        for channel in selected:
+            ok = channel not in self.failing
+            results.append(DeliveryResult(channel, ok, "" if ok else "boom"))
+        return DeliveryReport(results)
 
 
 class ServiceTests(unittest.TestCase):
@@ -117,7 +125,7 @@ class ServiceTests(unittest.TestCase):
             d, l = self._snapshot("aa:aa:aa:aa:aa:09", ip="192.168.100.99")
             client.devices = devices + d
             client.leases = leases + l
-            notifier.ok = False
+            notifier.failing.add("fake")
             failed = service.poll_once()
             self.assertEqual(failed.detection.new_macs, ["aa:aa:aa:aa:aa:09"])
             self.assertEqual(failed.pending_remaining, 1)
@@ -125,9 +133,10 @@ class ServiceTests(unittest.TestCase):
             state = service.store.load()
             self.assertEqual(len(state["pending"]), 1)
             self.assertEqual(state["pending"][0]["attempts"], 1)
+            self.assertEqual(state["pending"][0]["pending_channels"], ["fake"])
             self.assertFalse(state["known"]["aa:aa:aa:aa:aa:09"]["notified"])
 
-            notifier.ok = True
+            notifier.failing.clear()
             retry = service.poll_once()
             self.assertEqual(retry.detection.new_macs, [])
             self.assertEqual(retry.pending_remaining, 0)
@@ -137,6 +146,95 @@ class ServiceTests(unittest.TestCase):
             self.assertTrue(state["known"]["aa:aa:aa:aa:aa:09"]["notified"])
             self.assertIsNotNone(state["known"]["aa:aa:aa:aa:aa:09"]["last_notified_at"])
             self.assertEqual(len(notifier.messages), 2)
+
+    def test_partial_channel_failure_retries_only_failed_channel(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            cfg = make_config(tmp)
+            devices, leases = self._snapshot()
+            client = FakeClient(devices, leases)
+            notifier = FakeNotifier(
+                channel_names=("console", "telegram"), failing={"telegram"}
+            )
+            service = OntBotService(cfg, client=client, notifier=notifier)
+            service.poll_once()  # seed
+
+            d, l = self._snapshot("aa:aa:aa:aa:aa:09", ip="192.168.100.99")
+            client.devices = devices + d
+            client.leases = leases + l
+            first = service.poll_once()
+            self.assertEqual(len(first.detection.new_macs), 1)
+            self.assertEqual(first.pending_remaining, 1)
+            self.assertEqual(
+                [(r.channel, r.ok) for r in first.delivered],
+                [("console", True), ("telegram", False)],
+            )
+            state = service.store.load()
+            self.assertEqual(state["pending"][0]["pending_channels"], ["telegram"])
+            self.assertFalse(state["known"]["aa:aa:aa:aa:aa:09"]["notified"])
+
+            # Next poll: only the failed channel is attempted again.
+            notifier.failing.clear()
+            second = service.poll_once()
+            self.assertEqual(second.pending_remaining, 0)
+            self.assertEqual(
+                [(r.channel, r.ok) for r in second.delivered], [("telegram", True)]
+            )
+            self.assertEqual(notifier.calls, [["console", "telegram"], ["telegram"]])
+            state = service.store.load()
+            self.assertEqual(state["pending"], [])
+            self.assertTrue(state["known"]["aa:aa:aa:aa:aa:09"]["notified"])
+
+    def test_disabled_channel_is_dropped_from_pending_event(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            cfg = make_config(tmp)
+            devices, leases = self._snapshot()
+            client = FakeClient(devices, leases)
+            notifier = FakeNotifier(channel_names=("console", "telegram"))
+            service = OntBotService(cfg, client=client, notifier=notifier)
+            service.poll_once()
+
+            d, l = self._snapshot("aa:aa:aa:aa:aa:09", ip="192.168.100.99")
+            client.devices = devices + d
+            client.leases = leases + l
+            notifier.failing.add("telegram")
+            failed = service.poll_once()
+            self.assertEqual(failed.pending_remaining, 1)
+            self.assertEqual(notifier.calls, [["console", "telegram"]])
+
+            # User disables Telegram; the pending event now has no active
+            # target channels and is completed without sending anything new.
+            notifier.channel_names = ["console"]
+            retry = service.poll_once()
+            self.assertEqual(retry.pending_remaining, 0)
+            self.assertEqual(retry.delivered, [])
+            self.assertEqual(notifier.calls, [["console", "telegram"]])
+            state = service.store.load()
+            self.assertEqual(state["pending"], [])
+            self.assertTrue(state["known"]["aa:aa:aa:aa:aa:09"]["notified"])
+
+    def test_new_client_present_only_in_lease_table_alerts(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            cfg = make_config(tmp)
+            devices, leases = self._snapshot()
+            client = FakeClient(devices, leases)
+            notifier = FakeNotifier()
+            service = OntBotService(cfg, client=client, notifier=notifier)
+            service.poll_once()  # seed
+
+            # Device inventory fetch happened before the lease was created, so
+            # the new client appears only in DHCP leases for this poll.
+            client.devices = devices
+            client.leases = leases + [
+                make_lease("aa:aa:aa:aa:aa:0a", ip="192.168.100.120", hostname="guest-phone")
+            ]
+            result = service.poll_once()
+            self.assertEqual(result.detection.new_macs, ["aa:aa:aa:aa:aa:0a"])
+            self.assertEqual(result.pending_remaining, 0)
+            self.assertEqual(len(notifier.messages), 1)
+            _, body, event = notifier.messages[0]
+            self.assertIn("Hostname: guest-phone", body)
+            self.assertIn("192.168.100.120", body)
+            self.assertEqual(event["mac"], "aa:aa:aa:aa:aa:0a")
 
     def test_partial_endpoint_failure_uses_lease_data(self):
         with tempfile.TemporaryDirectory() as tmp:

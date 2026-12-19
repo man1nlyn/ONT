@@ -26,7 +26,7 @@ login.
                      |  new MAC? IP changed?
                      v
        +---------------------------+
-       |  state (JSON, atomic)     |  known devices + notification outbox
+       |  state (JSON, atomic)     |  known devices + per-channel outbox
        +-------------+-------------+
                      |  pending events
                      v
@@ -49,32 +49,46 @@ session expires the client logs in again and retries once automatically.
 
 ### Detection rules
 
-A client is eligible for alerting when all of the following hold:
+A client is a Wi-Fi DHCP candidate when both of the following hold:
 
 1. It holds a **DHCP** address (`IpType=DHCP` / `AddressSource=DHCP`) with a
    valid IP.
 2. It is on **Wi-Fi**: the lease reports an `802.11` interface or the device
    inventory reports `PortType=WIFI` / port `SSID*` (disable with `WIFI_ONLY=false`).
-3. It is **Online** in the device inventory when that inventory is available
-   (disable with `ONLINE_ONLY=false`).
 
-Then:
+Online status is tracked as metadata, not a gate for join alerts:
 
-- **First run** records every currently eligible client silently as "known"
-  (set `ALERT_ON_FIRST_RUN=true` to alert for them instead).
-- Any MAC address not previously recorded triggers a **`wifi_dhcp_join`** alert.
+- **First run** records every observed candidate silently as "known", including
+  cached offline leases from the router's DHCP table. With
+  `ALERT_ON_FIRST_RUN=true`, existing clients alert instead; if `ONLINE_ONLY=true`
+  (default) only currently-`Online` clients alert and cached offline leases are
+  still seeded silently.
+- After the first run, any MAC address not previously recorded triggers a
+  **`wifi_dhcp_join`** alert — **even if the client is already Offline or the
+  device inventory has not listed it yet**. An unknown MAC in the DHCP lease
+  table is proof that the client acquired a lease; this closes the race where
+  the lease appears before the device inventory and the case where a guest
+  connects and disconnects between polls.
 - Each MAC alerts once. To alert for a device again, remove its entry from
   `state/ont_bot_state.json` (or delete the state file to start over).
-- Optionally, an already-known client that gets a new IP triggers
-  `wifi_dhcp_ip_change` (`NOTIFY_ON_IP_CHANGE=true`).
-- Offline Wi-Fi entries from the router's stale lease list never alert while
-  `ONLINE_ONLY=true`.
+- For **known clients**, `ONLINE_ONLY=true` means only `Online` observations
+  refresh `last_seen` and the stored IP. A cached offline lease cannot overwrite
+  the known IP. When the client comes back online with a different IP,
+  `NOTIFY_ON_IP_CHANGE=true` triggers `wifi_dhcp_ip_change`. With
+  `ONLINE_ONLY=false`, offline observations also update the IP and can trigger
+  IP-change alerts.
 - If the DHCP endpoint or device endpoint fails temporarily, the bot keeps
   working from the other endpoint where possible; if both fail it logs the error
   and retries on the next poll.
-- Pending alerts are saved in the state file **before** delivery. If every
-  notification channel fails, the alert stays pending and is retried on the
-  next poll.
+- Pending alerts are saved in the state file **before** delivery and tracked
+  **per channel**. If console succeeds but Telegram fails, the event stays
+  pending with only `telegram` left and only that channel is retried on later
+  polls; channels disabled later are dropped from the outbox. An event completes
+  when all targeted channels succeed (or no targeted channel remains enabled).
+- **Upgrading from state v1:** v2 stores per-channel outbox data and seeds
+  cached offline leases. A v1 state file is migrated automatically and
+  re-baselines on the next poll (existing known clients are kept), so stale
+  offline leases do not produce a burst of false "new client" alerts.
 
 Example notification:
 
@@ -106,7 +120,7 @@ scripts/
   install_task.ps1    Register a Windows Task Scheduler job at logon
   uninstall_task.ps1  Remove the scheduled task
   run_bot.cmd         Run in the foreground
-tests/            Unit tests (44 tests, stdlib unittest, no network)
+tests/            Unit tests (56 tests, stdlib unittest, no network)
 .env.example      Example configuration (copy to .env)
 ```
 
@@ -187,9 +201,9 @@ against the `.env` directory.
 | `LOG_FILE` | `state/ont_bot.log` | Rotating log (1 MB x 3); empty disables the file. |
 | `LOG_LEVEL` | `INFO` | `DEBUG`, `INFO`, `WARNING`, `ERROR`. |
 | `WIFI_ONLY` | `true` | Only Wi-Fi clients are eligible. |
-| `ONLINE_ONLY` | `true` | Only clients marked `Online` are eligible. |
-| `ALERT_ON_FIRST_RUN` | `false` | Alert for existing clients on the first run instead of seeding silently. |
-| `NOTIFY_ON_IP_CHANGE` | `false` | Alert when a known client's IP changes. |
+| `ONLINE_ONLY` | `true` | First-run alerts and known-client IP tracking only use clients marked `Online`; new-MAC join alerts still fire from lease evidence even if the client is offline or not yet in the device list. Set `false` to also track IP changes from cached offline leases. |
+| `ALERT_ON_FIRST_RUN` | `false` | Alert for existing clients on the first run instead of seeding silently (with `ONLINE_ONLY=true`, only currently-online clients alert). |
+| `NOTIFY_ON_IP_CHANGE` | `false` | Alert when a known client is seen online with a different IP. |
 | `CONSOLE_NOTIFY` | `true` | Log alerts to file/stderr. |
 | `WINDOWS_TOAST` | `false` | Show Windows balloon notifications. |
 | `NOTIFY_TIMEOUT_SECONDS` | `10` | Timeout for HTTP notification channels. |
@@ -210,8 +224,10 @@ python -m ontbot [--env-file PATH] status
 
 - `run` — continuous polling loop; holds a lock file so two copies cannot run
   at once; logs errors and keeps polling.
-- `once` — single poll, saves state and sends alerts. Exit code `1` if a
-  notification is still pending after retries.
+- `once` — single poll, saves state and sends alerts. Holds the same
+  single-instance lock as `run` (fails if the service is already running; use
+  `once --dry-run` or `status` for diagnostics). Exit code `1` if a notification
+  is still pending after retries.
 - `once --dry-run` — logs in, fetches data, shows eligible clients and how each
   would be classified (`KNOWN`, `NEW (would seed)`, `NEW (would alert)`) without
   writing state or notifying.
@@ -227,9 +243,11 @@ python -m unittest discover -s tests -t . -v
 ```
 
 The tests cover parsing (including JS escapes and hostile hostnames), client
-filtering, first-run seeding, new-client and IP-change detection, state
-persistence and corrupt-file recovery, configuration validation, every
-notification payload format, failure/retry behavior, and the instance lock.
+filtering, first-run seeding (online and offline), join alerts for offline and
+lease-only clients, known-client IP changes while online/offline, state
+persistence, v1→v2 migration and corrupt-file recovery, configuration
+validation, every notification payload format, per-channel failure/retry
+behavior, and the instance lock.
 
 ## Security notes
 
